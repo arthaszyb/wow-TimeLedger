@@ -76,7 +76,7 @@ The previews are rendered from the addon's own code with demo data (see `tools/p
 
 - `tests/run.sh` runs everything: luacheck, unit tests of the analysis, simulated play sessions against the real addon code (events, timers, restricted values, data upgrades, every tab and control in both languages) and layout checks of every tab. `tests/run.sh --no-render` skips the browser part.
 - `tools/preview/run.sh <dir>` renders every tab to PNG; see `tools/preview/README.md`.
-- Releases: pushing a tag such as `v1.61.0` packages the addon and uploads it to CurseForge (see `.github/workflows/release.yml` for the one-time setup).
+- Releases: raising `## Version` in `TimeLedger.toc` on `main` (or pushing a tag such as `v1.61.0`) packages the addon and uploads it to CurseForge; see `.github/workflows/release.yml`.
 
 ## License
 

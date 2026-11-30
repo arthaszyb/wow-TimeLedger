@@ -1,27 +1,46 @@
-# Builds the addon zip and uploads it to CurseForge (and a GitHub release) when a version tag is pushed.
-# One-time setup:
-#   1. TimeLedger.toc carries "## X-Curse-Project-ID" (done).
-#   2. Create a CurseForge API token (CurseForge > My Profile > API tokens) and add it to this
-#      repository as the secret CF_API_KEY (GitHub > Settings > Secrets and variables > Actions).
-# Release: push a tag such as v1.61.0 (git tag v1.61.0 && git push origin v1.61.0).
+# Packages the addon and uploads it to CurseForge (project ID from TimeLedger.toc) and to a GitHub release.
+#
+# Runs when
+#   - a push to main changes TimeLedger.toc (or this file): the "## Version" in the .toc is tagged
+#     as v<version> and released, unless that tag already exists; or
+#   - a tag such as v1.61.0 is pushed.
+# Needs the repository secret CF_API_KEY (a CurseForge API token).
 name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    paths: [TimeLedger.toc, .github/workflows/release.yml]
+    tags: ["v*"]
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       CF_API_KEY: ${{ secrets.CF_API_KEY }}
       GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Tag the version from TimeLedger.toc
+        id: tag
+        if: github.ref_type == 'branch'
+        run: |
+          v=$(sed -n 's/^## Version: *//p' TimeLedger.toc | tr -d '\r')
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then
+            echo "v$v is already released"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$v" -m "TimeLedger $v"
+          git push origin "v$v"
+
       - name: Package and upload
+        if: steps.tag.outputs.skip != 'true'
         uses: BigWigsMods/packager@v2
