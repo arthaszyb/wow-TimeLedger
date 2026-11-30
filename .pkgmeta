@@ -5,6 +5,7 @@ ignore:
   - tests
   - .luacheckrc
   - .github
+  - docs
 
 manual-changelog:
   filename: CHANGELOG.md
