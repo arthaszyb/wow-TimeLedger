@@ -1,106 +1,63 @@
--- Deterministic demo data for the preview renderer. Reads global LOCALE (set by wowmock.lua).
-DEMO_LEVEL = 38
-local zh = (LOCALE == "zhCN")
-local MIN, HOUR = 60000, 3600000
+-- Deterministic v3 demo data for the preview renderer: the current character (level 38) plus an
+-- account DB with two alts. Expects WOW_STATE (wowapi.lua) and reads WOW_STATE.locale.
+local here = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") or "."
+local lib = dofile(here .. "/demo_lib.lua")
+local MIN, HOUR, EPOCH = lib.MIN, lib.HOUR, lib.EPOCH
 
-local seed = 20240607
-local function rnd()   -- LCG, returns [0,1)
-    seed = (seed * 1103515245 + 12345) % 2147483648
-    return seed / 2147483648
-end
-local function between(a, b) return a + (b - a) * rnd() end
-
--- id, en, zh, minLevel, maxLevel, capital
-local ZONES = {
-    { 37, "Elwynn Forest", "艾尔文森林", 1, 14 },
-    { 52, "Westfall", "西部荒野", 10, 20 },
-    { 48, "Loch Modan", "洛克莫丹", 10, 20 },
-    { 49, "Redridge Mountains", "赤脊山", 15, 25 },
-    { 47, "Duskwood", "暮色森林", 18, 30 },
-    { 56, "Wetlands", "湿地", 20, 30 },
-    { 63, "Ashenvale", "灰谷", 18, 30 },
-    { 25, "Hillsbrad Foothills", "希尔斯布莱德丘陵", 20, 30 },
-    { 14, "Arathi Highlands", "阿拉希高地", 30, 40 },
-    { 224, "Stranglethorn Vale", "荆棘谷", 30, 45 },
-    { 64, "Thousand Needles", "千针石林", 25, 35 },
-    { 66, "Desolace", "凄凉之地", 30, 40 },
-    { 70, "Dustwallow Marsh", "尘泥沼泽", 35, 45 },
-}
-local CAPITALS = {
-    { 84, "Stormwind City", "暴风城" },
-    { 87, "Ironforge", "铁炉堡" },
-    { 89, "Darnassus", "达纳苏斯" },
-}
-
-local db = { ver = 2, baselined = true, preLv = 12, lv = {}, maps = {} }
-TimeLedgerDB = db
-
-local function name(z) return zh and z[3] or z[2] end
-
--- split total t into n integer parts by random weights (last gets remainder)
-local function split(t, weights)
-    local sum, out, used = 0, {}, 0
-    for _, w in ipairs(weights) do sum = sum + w end
-    for i, w in ipairs(weights) do
-        if i < #weights then out[i] = math.floor(t * w / sum); used = used + out[i] else out[i] = t - used end
-    end
-    return out
-end
-
-local STATES = { "combat", "travel", "taxi", "idle", "afk", "dead" }
-local RANGE = { combat = { 34, 46 }, travel = { 24, 34 }, taxi = { 2, 8 }, idle = { 7, 15 }, afk = { 1, 10 }, dead = { 0.5, 3 } }
-
-local function makeLevel(lv, t)
-    local w = {}
-    for i, st in ipairs(STATES) do w[i] = between(RANGE[st][1], RANGE[st][2]) end
-    local parts = split(t, w)
-    local s = {}
-    for i, st in ipairs(STATES) do s[st] = parts[i] end
-
-    -- zones
-    local cand = {}
-    for _, z in ipairs(ZONES) do if lv >= z[4] and lv <= z[5] then cand[#cand + 1] = z end end
-    local n = math.min(#cand, 2 + math.floor(rnd() * 3))
-    local picked = {}
-    while #picked < n do
-        local k = 1 + math.floor(rnd() * #cand)
-        local z = table.remove(cand, k)
-        picked[#picked + 1] = z
-    end
-    local weights = {}
-    for i = 1, #picked do weights[i] = between(1, 5) end
-    if rnd() < 0.4 then
-        local c = CAPITALS[1 + math.floor(rnd() * #CAPITALS)]
-        picked[#picked + 1] = c
-        weights[#weights + 1] = between(0.4, 1.2)
-    end
-    local mt = split(t, weights)
-    local m = {}
-    for i, z in ipairs(picked) do
-        m[z[1]] = (m[z[1]] or 0) + mt[i]
-        db.maps[z[1]] = name(z)
-    end
-    return s, m
-end
-
+local g = lib.new(20240607)
 local OUTLIER = { [24] = 1.7, [31] = 0.55 }
-for lv = 12, 37 do
-    local base = 40 * (180 / 40) ^ ((lv - 12) / 25)           -- minutes
-    local mins = base * between(0.88, 1.12) * (OUTLIER[lv] or 1)
-    local total = math.floor(mins * MIN)
-    local rec = { p = 0 }
-    if lv == 12 then
-        rec.p = 25 * MIN
-        total = math.floor(between(18, 24) * MIN)
+local mins = {}   -- nominal full-level minutes of the main character (also the reference for the alts)
+local function mainMinutes(lv)
+    if not mins[lv] then mins[lv] = lib.baseMinutes(lv) * g.between(0.88, 1.12) * (OUTLIER[lv] or 1) end
+    return mins[lv]
+end
+
+local ident = lib.identity("main")
+local db = g.character({
+    level = 38, preLv = 12, prePartialMin = 25, preMs = math.floor(4.5 * HOUR), legacyBelow = 26,
+    minutesFor = mainMinutes, curFrac = g.between(0.4, 0.6), ident = ident,
+})
+
+local totalT, totalXp, totalAll = 0, 0, 0
+for lv, rec in pairs(db.lv) do
+    totalT = totalT + rec.t
+    totalAll = totalAll + rec.t + rec.p
+    totalXp = totalXp + (rec.xp or 0)
+end
+db.heat = g.heat(totalT, totalXp)
+db.sess = g.sessions(db, 38, EPOCH, 60, 50)
+
+-- alts: A = level 60, ~15% slower on the levels the main has; B = level 24, ~20% faster
+local function altMinutes(factor)
+    local jit = lib.new(777 + math.floor(factor * 100))
+    return function(lv)
+        local ref = (lv >= 12 and lv <= 38) and mainMinutes(lv) or lib.baseMinutes(lv)
+        return ref * factor * jit.between(0.97, 1.03)
     end
-    rec.t = total
-    rec.s, rec.m = makeLevel(lv, total)
-    db.lv[lv] = rec
 end
-do -- current, partial level
-    local total = math.floor(between(55, 65) * MIN)
-    local rec = { t = total, p = 0 }
-    rec.s, rec.m = makeLevel(38, total)
-    db.lv[38] = rec
-end
-db.lv[-1] = { t = 0, p = math.floor(4.5 * HOUR), s = {}, m = {} }
+local ga, gb = lib.new(4242), lib.new(9191)
+local alt1 = ga.character({
+    level = 60, preLv = 5, prePartialMin = 20, preMs = math.floor(1.2 * HOUR), legacyBelow = 26, maxLevel = 60,
+    minutesFor = altMinutes(1.15), curFrac = 0.05, ident = lib.identity("mage"),
+})
+local alt2 = gb.character({
+    level = 24, preLv = 8, prePartialMin = 15, preMs = math.floor(0.8 * HOUR), legacyBelow = 26, maxLevel = 60,
+    minutesFor = altMinutes(0.8), curFrac = 0.35, ident = lib.identity("rogue"),
+})
+
+local function key(c) return c.name .. "-" .. c.realm:gsub("[%s%-']", "") end
+TimeLedgerDB = db
+TimeLedgerAccountDB = { ver = 1, chars = {} }
+TimeLedgerAccountDB.chars[key(db.char)] = g.accountRow(db, 38, EPOCH)
+TimeLedgerAccountDB.chars[key(alt1.char)] = ga.accountRow(alt1, 60, EPOCH - 3 * 86400)
+TimeLedgerAccountDB.chars[key(alt2.char)] = gb.accountRow(alt2, 24, EPOCH - 11 * 86400)
+
+local cur = db.lv[38]
+WOW_STATE.level, WOW_STATE.xp, WOW_STATE.xpMax, WOW_STATE.maxLevel = 38, cur.xp, cur.xmax, 60
+WOW_STATE.exhaustion = 2400
+WOW_STATE.name, WOW_STATE.realm = ident.name, ident.realm
+WOW_STATE.className, WOW_STATE.classFile, WOW_STATE.raceName = ident.class, ident.classFile, ident.race
+WOW_STATE.mapID = 224
+WOW_STATE.mapNames = lib.mapNames()
+WOW_STATE.epoch = EPOCH
+WOW_STATE.played, WOW_STATE.playedLevel = math.floor(totalAll / 1000), math.floor(cur.t / 1000)

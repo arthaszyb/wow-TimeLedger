@@ -125,7 +125,7 @@ function pageMain([tree, opt]) {
       const l = hl !== undefined ? hl : hr !== undefined ? hr - w : hc - w / 2;
       const t = vt !== undefined ? vt : vb !== undefined ? vb - h : vc - h / 2;
       r = { l, t, w, h };
-    } else if (n.kind !== 'Frame' || n.anchors.length) {
+    } else if ((n.kind !== 'Frame' && n.kind !== 'Line') || n.anchors.length) {
       warnings.push(`unresolved anchors for node ${id} ${n.kind}`);
     }
     rectCache.set(id, r);
@@ -186,6 +186,26 @@ function pageMain([tree, opt]) {
     return { l, t, w: rr - l, h: bb - t };
   };
 
+  // Intersection of the rects of all clipsChildren ancestors of node n (null = unclipped).
+  function clipOf(n) {
+    let box = null;
+    for (let pid = n.parent; pid != null; pid = nodes[pid].parent) {
+      const p = nodes[pid];
+      if (!p.clips) continue;
+      const pr = rectOf(pid);
+      if (!pr) continue;
+      if (!box) box = { l: pr.l, t: pr.t, r: pr.l + pr.w, b: pr.t + pr.h };
+      else box = { l: Math.max(box.l, pr.l), t: Math.max(box.t, pr.t), r: Math.min(box.r, pr.l + pr.w), b: Math.min(box.b, pr.t + pr.h) };
+    }
+    return box;
+  }
+  function pointOfAnchor(a, n) {
+    const rr = rectOf(a.rel == null ? n.parent : a.rel);
+    if (!rr) return null;
+    const [px, py] = pointOf(rr, a.relPoint || a.point);
+    return [px + (a.x || 0), py - (a.y || 0)];
+  }
+
   const inks = []; // text ink rects for debug
   function inkOf(n, r, ti) {
     const lw = Math.max(0, ...ti.lines.map((l) => measure(l, n.size)));
@@ -199,8 +219,22 @@ function pageMain([tree, opt]) {
 
   for (const d of tree.draw) {
     const n = nodes[d.id];
+    const clip = clipOf(n);
+    ctx.save();
+    if (clip) { ctx.beginPath(); ctx.rect(clip.l, clip.t, Math.max(0, clip.r - clip.l), Math.max(0, clip.b - clip.t)); ctx.clip(); }
+    drawOne(d, n);
+    ctx.restore();
+  }
+  function drawOne(d, n) {
+    if (d.kind === 'line') {
+      const a = n.start && pointOfAnchor(n.start, n), b = n['end'] && pointOfAnchor(n['end'], n);
+      if (!a || !b) return;
+      ctx.strokeStyle = rgba(d.color); ctx.lineWidth = d.thickness || 1; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      return;
+    }
     const r = rectOf(d.id);
-    if (!r) continue;
+    if (!r) return;
     if (d.kind === 'backdrop') {
       const s = snap(r);
       ctx.fillStyle = rgba(d.bg); ctx.fillRect(s.l, s.t, s.w, s.h);
@@ -217,7 +251,7 @@ function pageMain([tree, opt]) {
       ctx.moveTo(s.l + s.w - m, s.t + m); ctx.lineTo(s.l + m, s.t + s.h - m); ctx.stroke();
     } else if (d.kind === 'text') {
       const ti = textInfo.get(d.id);
-      if (!ti) continue;
+      if (!ti) return;
       ctx.font = `${n.size}px ${FAMILY}`;
       ctx.textBaseline = 'middle';
       const ink = inkOf(n, r, ti);
@@ -229,7 +263,7 @@ function pageMain([tree, opt]) {
         ctx.fillStyle = 'rgba(0,0,0,1)'; ctx.fillText(line, x + 1, y + 1);
         ctx.fillStyle = rgba(d.color); ctx.fillText(line, x, y);
       });
-      inks.push({ id: d.id, text: n.text, ink, rect: r, ti, n });
+      inks.push({ id: d.id, text: n.text, ink, rect: r, ti, n, clip: clipOf(n) });
     }
   }
 
@@ -242,10 +276,23 @@ function pageMain([tree, opt]) {
     const { n, ti, rect, ink } = it;
     const boxed = !ti.natural;
     if (ti.truncated) { issues.push({ type: 'truncated', text: n.text, shown: ti.lines.join(' / '), rect: rs(rect), measured: rnd(measure(n.text, n.size)), box: rnd(rect.w) }); flagged.add(it.id); }
-    else if (ti.lines.length > 1 && !n.text.includes('\n')) { issues.push({ type: 'wrapped', text: n.text, lines: ti.lines.length, rect: rs(rect), measured: rnd(measure(n.text, n.size)), box: rnd(rect.w) }); flagged.add(it.id); }
+    // Wrapping is allowed (the addon opts in per text); a wrapped text only becomes an issue
+    // if it then overlaps something or leaves the frame, which the checks below catch.
     if (ti.overflow) { issues.push({ type: 'overflow', text: n.text, rect: rs(rect), measured: rnd(ink.w), box: rnd(rect.w) }); flagged.add(it.id); }
     if (main && (ink.x < main.l - 0.5 || ink.y < main.t - 0.5 || ink.x + ink.w > main.l + main.w + 0.5 || ink.y + ink.h > main.t + main.h + 0.5)) {
       issues.push({ type: 'outside-frame', text: n.text, rect: rs(ink), measured: rnd(ink.w), box: rnd(rect.w) }); flagged.add(it.id);
+    }
+  }
+  // Text that sticks out of its parent frame's visible bounds (parent rect, narrowed by clipping ancestors).
+  for (const it of inks) {
+    const { n, ink } = it;
+    if (n.parent == null || n.parent === tree.mainFrame) continue;
+    const pr = rectOf(n.parent);
+    if (!pr || pr.w <= 0 || pr.h <= 0 || nodes[n.parent] === UIPARENT) continue;
+    let b = { l: pr.l, t: pr.t, r: pr.l + pr.w, b: pr.t + pr.h };
+    if (it.clip) b = { l: Math.max(b.l, it.clip.l), t: Math.max(b.t, it.clip.t), r: Math.min(b.r, it.clip.r), b: Math.min(b.b, it.clip.b) };
+    if (ink.x < b.l - 0.5 || ink.y < b.t - 0.5 || ink.x + ink.w > b.r + 0.5 || ink.y + ink.h > b.b + 0.5) {
+      issues.push({ type: 'outside-parent', text: n.text, rect: rs(ink), measured: rnd(ink.w), box: rnd(b.r - b.l) }); flagged.add(it.id);
     }
   }
   for (let i = 0; i < inks.length; i++) for (let j = i + 1; j < inks.length; j++) {
