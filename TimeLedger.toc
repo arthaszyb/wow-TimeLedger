@@ -1,10 +1,10 @@
 ## Interface: 16001
 ## Title: TimeLedger
 ## Title-zhCN: 时间账本
-## Notes: Per-level playtime ledger: map, combat, travel, flight vs idle, AFK, dead. In-game chart UI. Type /tl
-## Notes-zhCN: 按等级记录游戏时长：地图、战斗、跑路、飞行与静止、AFK、死亡，并用图表显示。输入 /tl 打开
+## Notes: See where your leveling time goes: combat, travel, flights, idle, AFK and deaths, level by level, with charts. Type /tl
+## Notes-zhCN: 看看每一级的时间都花在了哪里：战斗、跑路、飞行、静止、暂离、死亡，附图表。输入 /tl 打开
 ## Author: Ian Charis
-## Version: 0.3.0
+## Version: 0.3.1
 ## Category: Miscellaneous
 ## SavedVariablesPerCharacter: TimeLedgerDB
 
