@@ -4,7 +4,7 @@ See where your leveling time goes, level by level: fighting, running around, tak
 
 The addon switches between English and Simplified Chinese automatically, following the game client's language.
 
-![Insights](docs/screenshots/insights.png)
+![Insights](docs/screenshots/insights.jpg)
 
 ## Features
 
@@ -64,11 +64,11 @@ The addon switches between English and Simplified Chinese automatically, followi
 
 | Overview | Charts |
 | --- | --- |
-| ![Overview](docs/screenshots/overview-lv37.png) | ![Charts](docs/screenshots/charts-hover.png) |
+| ![Overview](docs/screenshots/overview-lv37.jpg) | ![Charts](docs/screenshots/charts-hover.jpg) |
 | **Zones** | **Habits** |
-| ![Zones](docs/screenshots/zones.png) | ![Habits](docs/screenshots/habits.png) |
+| ![Zones](docs/screenshots/zones.jpg) | ![Habits](docs/screenshots/habits.jpg) |
 | **Alts** | |
-| ![Alts](docs/screenshots/alts.png) | |
+| ![Alts](docs/screenshots/alts.jpg) | |
 
 The previews are rendered from the addon's own code with demo data (see `tools/preview`); fonts differ slightly from the game.
 
