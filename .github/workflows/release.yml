@@ -1,6 +1,6 @@
 # Builds the addon zip and uploads it to CurseForge (and a GitHub release) when a version tag is pushed.
 # One-time setup:
-#   1. Add "## X-Curse-Project-ID: <your project id>" to TimeLedger.toc.
+#   1. TimeLedger.toc carries "## X-Curse-Project-ID" (done).
 #   2. Create a CurseForge API token (CurseForge > My Profile > API tokens) and add it to this
 #      repository as the secret CF_API_KEY (GitHub > Settings > Secrets and variables > Actions).
 # Release: push a tag such as v1.61.0 (git tag v1.61.0 && git push origin v1.61.0).
