@@ -5,12 +5,13 @@ local U, A, L = ns.U, ns.A, ns.L
 local UI = {}
 ns.UI = UI
 
-local max, min = math.max, math.min
+local floor, max, min = math.floor, math.max, math.min
 local format = string.format
 
 UI.WHITE = "Interface\\Buttons\\WHITE8X8"
-UI.FW, UI.FH = 716, 512            -- window, including the dialog border
-UI.PAD_X, UI.PAD_TOP, UI.PAD_BOTTOM = 8, 14, 8   -- pages are laid out in a 700x490 area inside the border
+-- pages are laid out in a 700x490 area; the padding keeps them clear of the dialog border
+UI.PAD_X, UI.PAD_TOP, UI.PAD_BOTTOM = 14, 16, 14
+UI.FW, UI.FH = 700 + 2 * UI.PAD_X, 490 + UI.PAD_TOP + UI.PAD_BOTTOM
 -- Parchment theme, like the quest frame: dark ink on paper, no text shadows.
 -- Category colours are deep enough to read on parchment.
 UI.COLOR = {
@@ -339,8 +340,9 @@ function UI.Build()
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -5, -5)
 
+    local tabX = max(104, floor(title:GetStringWidth() + 26))   -- tabs start after the title
     for i, def in ipairs(tabs) do
-        MakeTabButton(def, 104 + (i - 1) * 74)
+        MakeTabButton(def, tabX + (i - 1) * 74)
         local page = CreateFrame("Frame", nil, f)
         page:SetPoint("TOPLEFT", UI.PAD_X, -UI.PAD_TOP)
         page:SetPoint("BOTTOMRIGHT", -UI.PAD_X, UI.PAD_BOTTOM)

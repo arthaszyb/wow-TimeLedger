@@ -213,4 +213,44 @@ else
   echo "  (node not found, skipping PNG render)"
 fi
 
+echo "== quest-frame style (dialog border, parchment fallback chain, Quest fonts)"
+mkdir -p "$TMP/style"
+printf '## Interface: 16001\nstyle_test.lua\n' > "$TMP/style/TimeLedger.toc"
+cp "$HERE/style_test.lua" "$TMP/style/"
+echo 'WOW_STATE.level = 5' > "$TMP/style/data.lua"
+for loc in enUS zhCN; do
+  lua5.1 "$HERE/wowmock.lua" "$TMP/style/TimeLedger.toc" "$TMP/style/data.lua" $loc > "$TMP/style-$loc.json" 2> "$TMP/style.log" \
+    || { cat "$TMP/style.log"; fail "style_test run ($loc)"; continue; }
+  grep -q 'UI-DialogBox-Border' "$TMP/style-$loc.json" || fail "style: dialog border edgeFile not dumped ($loc)"
+  grep -q 'Interface.*QuestFrame.*QuestBG' "$TMP/style-$loc.json" || fail "style: parchment texture path not dumped ($loc)"
+  grep -qF '"shadow":{"color":[0,0,0,0],"x":0,"y":0}' "$TMP/style-$loc.json" || fail "style: zero shadow not dumped ($loc)"
+  if command -v node >/dev/null 2>&1; then
+    node "$HERE/render.js" "$TMP/style-$loc.json" "$TMP/style-$loc.png" --debug > "$TMP/style-render.log" 2>&1 || { cat "$TMP/style-render.log"; fail "style render.js ($loc)"; continue; }
+    [ -s "$TMP/style-$loc.png" ] || fail "style: no PNG ($loc)"
+  fi
+done
+if command -v node >/dev/null 2>&1; then
+  # Parchment must really be drawn: sample the PNG near the frame centre (beige, not the dark canvas, not flat).
+  node -e '
+    const { chromium } = require("playwright"); const fs = require("fs");
+    (async () => {
+      const b = await chromium.launch(); const p = await b.newPage();
+      const url = "data:image/png;base64," + fs.readFileSync(process.argv[1]).toString("base64");
+      const r = await p.evaluate(async (u) => {
+        const im = new Image(); im.src = u; await im.decode();
+        const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+        const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+        const cx = im.width >> 1, cy = (im.height >> 1) + 90, vals = [];
+        for (let dx = -20; dx < 20; dx += 4) { const d = x.getImageData(cx + dx, cy, 1, 1).data; vals.push([d[0], d[1], d[2]]); }
+        return vals;
+      }, url);
+      await b.close();
+      const avg = [0, 1, 2].map((k) => r.reduce((a, v) => a + v[k], 0) / r.length);
+      const beige = avg[0] > 170 && avg[0] < 250 && avg[1] > 150 && avg[2] > 100 && avg[0] > avg[2] + 30;
+      const varies = new Set(r.map((v) => v.join())).size > 3; // noise, not a flat box
+      if (!beige || !varies) { console.log("  parchment sample " + avg.map(Math.round) + " varies=" + varies); process.exit(1); }
+    })().catch((e) => { console.log(e); process.exit(1); });
+  ' "$TMP/style-enUS.png" || fail "style: parchment pixel check"
+fi
+
 if [ "$FAIL" -eq 0 ]; then echo "PASS"; else echo "FAIL"; exit 1; fi

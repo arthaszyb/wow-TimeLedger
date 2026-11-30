@@ -133,7 +133,16 @@ local FONTS = {
     GameFontHighlight = { 12, { 1, 1, 1 } }, GameFontHighlightSmall = { 10, { 1, 1, 1 } },
     GameFontNormalLarge = { 16, { 1, 0.82, 0 } },
     GameFontDisable = { 12, { 0.5, 0.5, 0.5 } }, GameFontDisableSmall = { 10, { 0.5, 0.5, 0.5 } },
+    -- quest-frame fonts (dark brown on parchment, no shadow) and the dark GameFont variants
+    QuestTitleFont = { 18, { 0.18, 0.12, 0.06 } }, QuestFont = { 13, { 0.18, 0.12, 0.06 } },
+    QuestFontNormalSmall = { 12, { 0.18, 0.12, 0.06 } },
+    GameFontBlack = { 12, { 0.18, 0.12, 0.06 } }, GameFontBlackSmall = { 10, { 0.18, 0.12, 0.06 } },
 }
+-- Default shadow offset (x, y): Quest* fonts have none, everything else the classic (1, -1) black shadow.
+local function shadowFor(tpl)
+    if type(tpl) == "string" and tpl:find("^Quest") then return { 0, 0 } end
+    return { 1, -1 }
+end
 local function fontFor(tpl)
     local f = FONTS[tpl or ""] or { 12, { 1, 1, 1 } }
     return f[1] + (WOW_STATE.locale == "zhCN" and 2 or 0), { f[2][1], f[2][2], f[2][3], 1 }
@@ -272,6 +281,7 @@ function F:CreateFontString(name, layer, template)
     fs._name, fs._layer = name, layer or "OVERLAY"
     fs._text, fs._wrap, fs._jh, fs._jv = "", true, "CENTER", "MIDDLE"
     fs._size, fs._color = fontFor(template)
+    fs._shOff, fs._shColor = shadowFor(template), { 0, 0, 0, 1 }
     self._regions[#self._regions + 1] = fs
     if name then _G[name] = fs end
     return fs
@@ -369,8 +379,18 @@ function F:GetChecked() return self._checked == true end
 
 -- Texture
 local T = M.Texture
-function T:SetTexture(p, ...) if type(p) == "number" then self._color = { p, ... } else self._tex = p end end
+-- Returns true (texture "loaded") unless WOW_STATE.missingTextures[path] is set.
+function T:SetTexture(p, ...)
+    if type(p) == "number" then self._color = { p, ... }; return true end
+    self._tex, self._atlas = p, nil
+    if p ~= nil and WOW_STATE.missingTextures and WOW_STATE.missingTextures[p] then return false end
+    return true
+end
 function T:GetTexture() return self._tex end
+function T:SetAtlas(name) self._atlas, self._tex = name, nil end
+function T:GetAtlas() return self._atlas end
+function T:SetTexCoord(...) self._tc = { ... } end
+function T:GetTexCoord() local t = self._tc or { 0, 0, 0, 1, 1, 0, 1, 1 }; return unpack(t) end
 function T:SetColorTexture(r, g, b, a) self._color = { r, g, b, a or 1 } end
 function T:SetVertexColor(r, g, b, a) self._vc = { r, g, b, a or 1 } end
 function T:SetDrawLayer(l) self._layer = l end
@@ -403,8 +423,12 @@ function S:SetNonSpaceWrap() end
 function S:SetMaxLines(n) self._maxLines = n end
 function S:SetFontObject(o)
     local name = type(o) == "string" and o or (type(o) == "table" and o._fontName)
-    if name then self._size, self._color = fontFor(name) end
+    if name then self._size, self._color = fontFor(name); self._shOff = shadowFor(name) end
 end
+function S:SetShadowOffset(x, y) self._shOff = { x or 0, y or 0 } end
+function S:GetShadowOffset() return self._shOff[1], self._shOff[2] end
+function S:SetShadowColor(r, g, b, a) self._shColor = { r, g, b, a or 1 } end
+function S:GetShadowColor() local c = self._shColor; return c[1], c[2], c[3], c[4] end
 function S:SetFont(_, size) if size then self._size = size end end
 local function isWide(cp)
     return (cp >= 0x2E80 and cp <= 0x9FFF) or (cp >= 0xAC00 and cp <= 0xD7AF) or (cp >= 0xF900 and cp <= 0xFAFF)
@@ -736,6 +760,15 @@ end
 
 function IsLoggedIn() return WOW.loggedIn == true end
 function GetAddOnMetadata(_, field) return WOW.toc and WOW.toc[field] end
+-- Atlases never exist unless the test registers them: WOW_STATE.atlases[name] = {width=, height=} (or true).
+C_Texture = {
+    GetAtlasInfo = function(name)
+        local a = WOW_STATE.atlases and WOW_STATE.atlases[name]
+        if not a then return nil end
+        if type(a) == "table" then return a end
+        return { width = 64, height = 64 }
+    end,
+}
 C_AddOns = { GetAddOnMetadata = GetAddOnMetadata, IsAddOnLoaded = function() return false end }
 
 function hooksecurefunc(a, b, c)
@@ -944,6 +977,7 @@ local function nodeOf(o)
         local cr, cg, cb = o._text:match("^|c%x%x(%x%x)(%x%x)(%x%x)")
         if cr then color = { tonumber(cr, 16) / 255, tonumber(cg, 16) / 255, tonumber(cb, 16) / 255, color[4] } end
         n.text, n.size, n.color = text, o._size, color
+        n.shadow = { x = o._shOff[1], y = o._shOff[2], color = o._shColor }
         n.justifyH, n.justifyV, n.wordWrap, n.maxLines = o._jh, o._jv, o._wrap, o._maxLines
     elseif o._kind == "Line" then
         n.start, n["end"], n.thickness = spec(o._start), spec(o._end), o._thickness
@@ -981,7 +1015,12 @@ function WOW.dump(main)
             if f._backdrop and f._bdBg then
                 local bg = { f._bdBg[1], f._bdBg[2], f._bdBg[3], f._bdBg[4] * ea }
                 local bd = f._bdBorder and { f._bdBorder[1], f._bdBorder[2], f._bdBorder[3], f._bdBorder[4] * ea } or nil
-                draw[#draw + 1] = { kind = "backdrop", id = f._id, bg = bg, border = bd, edge = f._backdrop.edgeSize or 1 }
+                draw[#draw + 1] = { kind = "backdrop", id = f._id, bg = bg, border = bd, edge = f._backdrop.edgeSize or 1,
+                    edgeFile = f._backdrop.edgeFile, insets = f._backdrop.insets }
+            elseif f._backdrop and f._backdrop.edgeFile then
+                local bd = f._bdBorder and { f._bdBorder[1], f._bdBorder[2], f._bdBorder[3], f._bdBorder[4] * ea } or { 1, 1, 1, ea }
+                draw[#draw + 1] = { kind = "backdrop", id = f._id, bg = nil, border = bd, edge = f._backdrop.edgeSize or 1,
+                    edgeFile = f._backdrop.edgeFile, insets = f._backdrop.insets }
             end
             if f._template and tostring(f._template):find("UIPanelCloseButton") then draw[#draw + 1] = { kind = "close", id = f._id } end
             local regs = {}
@@ -997,7 +1036,12 @@ function WOW.dump(main)
                 local r, a = e.r, effAlpha(e.r)
                 if r._kind == "Texture" then
                     local c = texColor(r)
-                    if c then draw[#draw + 1] = { kind = "texture", id = r._id, color = { c[1], c[2], c[3], c[4] * a } } end
+                    if c then draw[#draw + 1] = { kind = "texture", id = r._id, color = { c[1], c[2], c[3], c[4] * a } }
+                    elseif r._tex or r._atlas then
+                        local vc = r._vc or { 1, 1, 1, 1 }
+                        draw[#draw + 1] = { kind = "texture", id = r._id, path = r._tex, atlas = r._atlas, texCoord = r._tc and arr({ unpack(r._tc) }) or nil,
+                            color = { vc[1], vc[2], vc[3], vc[4] * a } }
+                    end
                 elseif r._kind == "Line" then
                     local c = texColor(r) or { 1, 1, 1, 1 }
                     if r._start and r._end then

@@ -74,3 +74,17 @@ use UTC plus `WOW_STATE.tzOffset` so results are deterministic.
 `./selftest.sh` builds a tiny fake addon (two files sharing `ns`, frame, ticker, event handler, secret-guarded
 read, slash window with a line and buttons) in a temp dir, runs it through login/advance/fire/logout/reset and the
 render CLI, and prints PASS or FAIL.
+
+## Quest-frame styling and fonts (approximations)
+
+* `render.js` draws `Interface\\QuestFrame\\QuestBG` (or any atlas named `*Parchment*`/`*QuestBG*`) as a seeded procedural
+  parchment, and a backdrop with `edgeFile` `UI-DialogBox-Border` as a bevelled grey-gold frame with corner plates
+  (tinted by `SetBackdropBorderColor`; drawn last so it covers the inset parchment edge). Any other textured region
+  draws nothing; `WHITE8X8`/`SetColorTexture` draw flat colour as before.
+* Text shadow follows `SetShadowOffset`/`SetShadowColor` (none for offset 0,0 or alpha 0; `Quest*` fonts default to none).
+* Fonts: Marcellus (OFL, `fonts/`, loaded as data-URL `@font-face`) stands in for Friz Quadrata; for zhCN the Latin glyphs
+  also come from Marcellus and CJK from AR PL UKai (`apt-get install -y fonts-arphic-ukai`), a Kai face like the zhCN client's ARKai.
+  Text is measured after the fonts are loaded.
+* Simulator: `C_Texture.GetAtlasInfo` is nil unless `WOW_STATE.atlases[name]` is set; `Texture:SetTexture(path)` returns true
+  unless `WOW_STATE.missingTextures[path]`; `SetAtlas`, `SetTexCoord` are recorded.
+* `style_test.lua` is a fake addon built per this contract; `selftest.sh` renders it and checks the parchment pixels.

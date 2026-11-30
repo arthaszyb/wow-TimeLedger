@@ -408,4 +408,22 @@ T.test("a long simulated leveling run stays consistent and analysable", function
     NoErrors()
 end)
 
+T.test("parchment background: quest atlas, then the classic file, then a plain colour", function()
+    local function Background()
+        for _, t in ipairs(TimeLedgerFrame._regions) do
+            if t._layer == "BACKGROUND" and t._kind == "Texture" then return t end
+        end
+    end
+    local UI
+    Fresh({ level = 5, atlases = { ["QuestBG-Parchment"] = true } })
+    T.eq(Background()._atlas, "QuestBG-Parchment")
+    UI = WOW.ns.UI
+    Fresh({ level = 5 })
+    T.eq(Background()._tex, UI.PARCHMENT_FILE)
+    Fresh({ level = 5, missingTextures = { [UI.PARCHMENT_FILE] = true } })
+    local bg = Background()
+    T.ok(bg._color and math.abs(bg._color[1] - 0.86) < 1e-6, "falls back to a parchment colour")
+    NoErrors()
+end)
+
 T.done("simulation tests:")
