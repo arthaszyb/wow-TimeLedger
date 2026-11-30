@@ -18,5 +18,5 @@ read_globals = {
     "UnitLevel", "UnitXP", "UnitXPMax", "UnitName", "UnitClass", "UnitRace", "UnitIsDeadOrGhost", "UnitIsAFK",
     "UnitOnTaxi", "UnitAffectingCombat", "IsPlayerMoving", "IsMounted", "IsInInstance", "IsInGroup", "IsInRaid",
     "IsXPUserDisabled", "RequestTimePlayed", "NUM_CHAT_WINDOWS", "RAID_CLASS_COLORS",
-    "issecretvalue", "wipe", "tinsert", "strtrim", "strlower", "date", "time",
+    "C_Texture", "issecretvalue", "wipe", "tinsert", "strtrim", "strlower", "date", "time",
 }

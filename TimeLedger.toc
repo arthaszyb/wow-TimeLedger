@@ -4,7 +4,7 @@
 ## Notes: See where your leveling time goes, level by level: combat, travel, flights, idle, AFK and deaths, with charts, pace and ETA, zones, play habits and alt comparison. Type /tl
 ## Notes-zhCN: 看看每一级的时间都花在了哪里：战斗、跑路、飞行、静止、暂离、死亡，附图表、升级节奏与预计满级时间、区域、游戏习惯和角色对比。输入 /tl 打开
 ## Author: Ian Charis
-## Version: 1.0.0
+## Version: 1.61.0
 ## Category: Miscellaneous
 ## SavedVariables: TimeLedgerAccountDB
 ## SavedVariablesPerCharacter: TimeLedgerDB

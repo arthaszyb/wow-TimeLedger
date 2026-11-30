@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0
+## 1.61.0
 New tabs and analyses:
 - **Insights**: estimated time to max level (as a range, and in days at your recent play time), recent pace, personal records, milestones, and findings in plain words.
 - **Charts**: the time-per-level chart marks the time your own trend predicts and labels unusually slow or fast levels; the second chart switches between the category mix per level (3-level average) and XP per hour.
@@ -12,6 +12,7 @@ New tabs and analyses:
 Newly recorded (from this version on): XP per level and per zone, quest XP, rested bonus XP, deaths per zone, time per zone and category, solo / group / instance time, mounted travel, sessions and play hours.
 
 Other:
+- New look in the style of the quest frame: a parchment page inside the classic dialog border, the game's own fonts in dark ink, and colours chosen to read well on parchment.
 - The window follows the game client's language: Simplified Chinese on zhCN clients, English everywhere else.
 - Game values that are hidden from addons in restricted situations (for example during combat) are skipped safely.
 - `/tl <tab>` opens a tab directly.

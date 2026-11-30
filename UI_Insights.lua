@@ -11,7 +11,7 @@ local function Build(page)
     local XL, XR = 16, 364
     local h = UI.Text(page, "GameFontNormal"); h:SetPoint("TOPLEFT", XL, -42); h:SetText(L.insPace)
     V.eta = UI.Text(page, "GameFontNormalLarge", "LEFT", 330); V.eta:SetPoint("TOPLEFT", XL, -64)
-    V.eta:SetTextColor(1, 1, 1)
+    V.eta:SetTextColor(unpack(UI.INK))
     V.etaSub = UI.Text(page, "GameFontHighlightSmall", "LEFT", 330); V.etaSub:SetPoint("TOPLEFT", XL, -88)
     V.etaSub:SetTextColor(unpack(UI.MUTED))
     V.pace1 = UI.Text(page, "GameFontHighlightSmall", "LEFT", 330); V.pace1:SetPoint("TOPLEFT", XL, -112)
@@ -19,7 +19,7 @@ local function Build(page)
     V.pace3 = UI.Text(page, "GameFontHighlightSmall", "LEFT", 330, true); V.pace3:SetPoint("TOPLEFT", XL, -144)
     V.pace3:SetTextColor(unpack(UI.MUTED))
 
-    local div = UI.Rect(page, 1, 1, 1, 0.1)
+    local div = UI.Shade(page, 0.25)
     div:SetPoint("TOPLEFT", XR - 12, -40)
     div:SetSize(1, 200)
 

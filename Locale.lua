@@ -18,10 +18,10 @@ local en = {
 
     -- charts
     chart1 = "Time per level (effective / ineffective)",
-    chartTickHint = "White tick: expected time from your own trend",
+    chartTickHint = "Dark tick: expected time from your own trend",
     chartMix = "Mix", chartXP = "XP / hour",
     chart2Mix = "Category mix per level (3-level average)", chart2XP = "XP per hour per level",
-    noXPData = "XP is recorded from version 1.0 on. Play a little and this chart fills in.",
+    noXPData = "XP is recorded from version 1.61.0 on. Play a little and this chart fills in.",
     olderNote = "%s were played before install: only their total (%s) is known, so they are not charted.",
 
     -- insights
@@ -61,8 +61,8 @@ local en = {
     zConc = "You visited %d zones; the top 3 hold %d%% of your recorded time.",
     zCol_name = "Zone", zCol_lv = "Levels", zCol_t = "Time", zCol_eff = "Effective",
     zCol_xph = "XP / hour", zCol_d = "Deaths", zLevels = "Levels",
-    zNoDetail = "Recorded before version 1.0: total time only.",
-    zFoot = "Effective share, XP per hour and deaths are recorded from version 1.0 on. Click a column header to sort.",
+    zNoDetail = "Recorded before version 1.61.0: total time only.",
+    zFoot = "Effective share, XP per hour and deaths are recorded from version 1.61.0 on. Click a column header to sort.",
 
     -- habits
     hWhen = "When you play",
@@ -78,7 +78,7 @@ local en = {
     hO_mountShare = "; %d%% of travel is mounted", hO_mountNone = "No mount yet",
     hO_deaths = "Deaths", hO_deathsFmt = "%d", hO_deathsAvg = ", %s dead each time on average",
     hO_deathsWorst = ", most in %s (%d)", hO_hardcore = " (Hardcore)",
-    hFoot = "Recorded from version 1.0 on. Hours are your local time.",
+    hFoot = "Recorded from version 1.61.0 on. Hours are your local time.",
 
     -- alts
     aTitle = "Your characters",
@@ -119,10 +119,10 @@ local zh = {
     noData = "暂无数据，玩一会儿再来看看",
 
     chart1 = "每级用时（有效 / 无效）",
-    chartTickHint = "白色短线：按你自己的趋势预计的用时",
+    chartTickHint = "深色短线：按你自己的趋势预计的用时",
     chartMix = "构成", chartXP = "每小时经验",
     chart2Mix = "每级时间构成（3 级平均）", chart2XP = "每级每小时经验",
-    noXPData = "经验从 1.0 版开始记录，玩一会儿这张图就会有数据。",
+    noXPData = "经验从 1.61.0 版开始记录，玩一会儿这张图就会有数据。",
     olderNote = "%s 在安装插件之前完成，只知道总时长（%s），所以不在图中按等级显示。",
 
     insPace = "升级节奏", insRecords = "个人纪录", insMilestones = "里程碑", insFindings = "发现",
@@ -160,8 +160,8 @@ local zh = {
     zConc = "你去过 %d 个区域，前 3 个占了记录时间的 %d%%。",
     zCol_name = "区域", zCol_lv = "等级", zCol_t = "时长", zCol_eff = "有效",
     zCol_xph = "每小时经验", zCol_d = "死亡", zLevels = "等级",
-    zNoDetail = "1.0 版之前的记录：只有总时长。",
-    zFoot = "有效占比、每小时经验和死亡从 1.0 版开始记录。点击表头可以排序。",
+    zNoDetail = "1.61.0 版之前的记录：只有总时长。",
+    zFoot = "有效占比、每小时经验和死亡从 1.61.0 版开始记录。点击表头可以排序。",
 
     hWhen = "什么时候玩",
     days = { "周日", "周一", "周二", "周三", "周四", "周五", "周六" },
@@ -176,7 +176,7 @@ local zh = {
     hO_mountShare = "，%d%% 的跑路在坐骑上", hO_mountNone = "还没有坐骑",
     hO_deaths = "死亡", hO_deathsFmt = "%d 次", hO_deathsAvg = "，每次平均 %s",
     hO_deathsWorst = "，最多在%s（%d 次）", hO_hardcore = "（硬核模式）",
-    hFoot = "从 1.0 版开始记录。时间为本地时间。",
+    hFoot = "从 1.61.0 版开始记录。时间为本地时间。",
 
     aTitle = "你的角色",
     aSub = "每个 10 级区间内平均每级用时，绿色为最快。角色登录后数据才会更新。",

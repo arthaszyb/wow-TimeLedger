@@ -40,7 +40,7 @@ local function Build(page)
         local r = CreateFrame("Frame", nil, page)
         r:SetSize(676, ROW_H)
         r:SetPoint("TOPLEFT", 12, TOP - 2 - (i - 1) * ROW_H)
-        r.sel = UI.Rect(r, 1, 1, 1, 0.07, "BACKGROUND")
+        r.sel = UI.Shade(r, 0.12, "BACKGROUND")
         r.sel:SetAllPoints(r)
         r.name = UI.Text(r, "GameFontHighlightSmall", "LEFT", NAME_W)
         r.name:SetPoint("LEFT", NAME_X - 12, 0)
@@ -62,8 +62,9 @@ end
 
 local function ClassColor(file)
     local c = file and RAID_CLASS_COLORS and RAID_CLASS_COLORS[file]
-    if c then return c.r, c.g, c.b end
-    return 1, 1, 1
+    -- class colours are made for dark backgrounds: darken them for parchment
+    if c then return c.r * 0.6, c.g * 0.6, c.b * 0.6 end
+    return unpack(UI.INK)
 end
 
 local function Refresh()
@@ -115,7 +116,7 @@ local function Refresh()
                     local v = row.band[b]
                     fs:SetText(v and U.Fmt(v) or "-")
                     if v and v == best[b] and counted[b] > 1 then fs:SetTextColor(unpack(UI.CUR))
-                    else fs:SetTextColor(1, 1, 1) end
+                    else fs:SetTextColor(unpack(UI.INK)) end
                     fs:Show()
                 else
                     fs:Hide()

@@ -9,17 +9,27 @@ local max, min = math.max, math.min
 local format = string.format
 
 UI.WHITE = "Interface\\Buttons\\WHITE8X8"
-UI.FW, UI.FH = 700, 490
+UI.FW, UI.FH = 716, 512            -- window, including the dialog border
+UI.PAD_X, UI.PAD_TOP, UI.PAD_BOTTOM = 8, 14, 8   -- pages are laid out in a 700x490 area inside the border
+-- Parchment theme, like the quest frame: dark ink on paper, no text shadows.
+-- Category colours are deep enough to read on parchment.
 UI.COLOR = {
-    combat = { 0.90, 0.30, 0.28 }, travel = { 0.30, 0.65, 0.95 }, taxi = { 0.60, 0.50, 0.92 },
-    idle = { 0.72, 0.70, 0.64 }, afk = { 0.48, 0.50, 0.56 }, dead = { 0.30, 0.30, 0.34 },
+    combat = { 0.76, 0.18, 0.14 }, travel = { 0.17, 0.43, 0.76 }, taxi = { 0.47, 0.33, 0.74 },
+    idle = { 0.58, 0.52, 0.40 }, afk = { 0.38, 0.40, 0.46 }, dead = { 0.17, 0.17, 0.19 },
 }
-UI.EFF = { 1, 0.82, 0.3 }          -- "effective" numbers, effective share
-UI.CUR = { 0.45, 1, 0.45 }         -- current level
-UI.MUTED = { 0.75, 0.75, 0.78 }    -- explanatory text
-UI.SLOW = { 1, 0.55, 0.35 }
-UI.FAST = { 0.45, 0.85, 1 }
-UI.PRIOR_FILL, UI.PRIOR_EDGE = { 1, 1, 1, 0.05 }, { 1, 1, 1, 0.35 }
+UI.INK = { 0.12, 0.08, 0.03 }      -- body text
+UI.HEAD = { 0.42, 0.15, 0.03 }     -- headings and labels
+UI.EFF = { 0.60, 0.36, 0.0 }       -- "effective" numbers, effective share
+UI.CUR = { 0.05, 0.42, 0.08 }      -- current level
+UI.MUTED = { 0.36, 0.28, 0.18 }    -- explanatory text
+UI.SLOW = { 0.72, 0.16, 0.04 }
+UI.FAST = { 0.05, 0.30, 0.62 }
+UI.SHADE = { 0.24, 0.14, 0.04 }    -- overlays: row highlight, bar backgrounds, grid lines
+UI.PRIOR_FILL, UI.PRIOR_EDGE = { 0.24, 0.14, 0.04, 0.06 }, { 0.24, 0.14, 0.04, 0.55 }
+UI.PARCHMENT_ATLAS = { "QuestBG-Parchment", "QuestDetailsBackgrounds", "Quest-Parchment" }
+UI.PARCHMENT_FILE = "Interface\\QuestFrame\\QuestBG"
+UI.PARCHMENT_COLOR = { 0.86, 0.78, 0.60 }
+UI.BORDER = "Interface\\DialogFrame\\UI-DialogBox-Border"
 
 local W = { tabs = {}, pages = {} }
 UI.W = W
@@ -40,19 +50,29 @@ function UI.Rect(parent, r, g, b, a, layer)
     return t
 end
 
--- Text with a width is single-line (ellipsis when too long) unless wrap is set
+-- Translucent dark-brown overlay (highlights, empty bar backgrounds, lines)
+function UI.Shade(parent, a, layer)
+    return UI.Rect(parent, UI.SHADE[1], UI.SHADE[2], UI.SHADE[3], a, layer)
+end
+
+-- The game's own fonts, coloured like quest text: "Normal" templates are headings,
+-- everything else is body text. Text with a width is single-line (ellipsis when
+-- too long) unless wrap is set.
 function UI.Text(parent, template, justify, w, wrap)
-    local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
+    template = template or "GameFontHighlightSmall"
+    local fs = parent:CreateFontString(nil, "OVERLAY", template)
     if w then
         fs:SetWidth(w)
         fs:SetWordWrap(wrap and true or false)
     end
     fs:SetJustifyH(justify or "LEFT")
+    fs:SetShadowOffset(0, 0)
+    if template:find("Normal") then fs:SetTextColor(unpack(UI.HEAD)) else fs:SetTextColor(unpack(UI.INK)) end
     return fs
 end
 
 function UI.Hline(parent, x, y, w, a)
-    local t = UI.Rect(parent, 1, 1, 1, a or 0.12)
+    local t = UI.Shade(parent, (a or 0.12) * 1.8)
     t:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     t:SetSize(w, 1)
     return t
@@ -84,16 +104,16 @@ function UI.Toggle(parent, label, w, onClick)
     b.label = UI.Text(b, "GameFontHighlightSmall", "CENTER", w)
     b.label:SetPoint("CENTER", 0, 1)
     b.label:SetText(label)
-    b.bg = UI.Rect(b, 1, 1, 1, 0.06, "BACKGROUND")
+    b.bg = UI.Shade(b, 0.08, "BACKGROUND")
     b.bg:SetAllPoints(b)
-    b.ul = UI.Rect(b, 1, 0.5, 0.2, 1)
+    b.ul = UI.Rect(b, UI.HEAD[1], UI.HEAD[2], UI.HEAD[3], 1)
     b.ul:SetPoint("BOTTOMLEFT", 0, 0)
     b.ul:SetPoint("BOTTOMRIGHT", 0, 0)
     b.ul:SetHeight(1)
     b:SetScript("OnClick", onClick)
     function b:SetSelected(on)
         self.ul:SetShown(on)
-        if on then self.label:SetTextColor(1, 0.82, 0) else self.label:SetTextColor(0.8, 0.8, 0.8) end
+        if on then self.label:SetTextColor(unpack(UI.HEAD)) else self.label:SetTextColor(unpack(UI.MUTED)) end
     end
     return b
 end
@@ -101,7 +121,7 @@ end
 -- Horizontal share bar (background + fill)
 function UI.ShareBar(parent, w, h, r, g, b)
     local o = {}
-    o.bg = UI.Rect(parent, 1, 1, 1, 0.06)
+    o.bg = UI.Shade(parent, 0.10)
     o.bg:SetSize(w, h)
     o.fg = UI.Rect(parent, r, g, b, 1)
     o.fg:SetHeight(h)
@@ -123,6 +143,12 @@ function UI.ShareBar(parent, w, h, r, g, b)
 end
 
 function UI.HideTip() GameTooltip:Hide() end
+
+-- category colours brightened for the dark game tooltip
+function UI.TipColor(st)
+    local c = UI.COLOR[st]
+    return { min(1, c[1] * 0.6 + 0.4), min(1, c[2] * 0.6 + 0.4), min(1, c[3] * 0.6 + 0.4) }
+end
 
 ---------------------------------------------------------------------------
 -- Analysis context, rebuilt once per refresh; expensive results are memoized
@@ -184,19 +210,19 @@ function UI.LevelTip(owner)
     if lv > 0 and lv < c.cur then
         local e, dev = A.Expected(UI.Get("trend"), lv, rec.t + p)
         if e then
-            local col = dev > 0.15 and UI.SLOW or (dev < -0.15 and UI.FAST or UI.MUTED)
+            -- the tooltip keeps the game's dark style, so it uses light colours
+            local col = dev > 0.15 and { 1, 0.55, 0.35 } or (dev < -0.15 and { 0.45, 0.85, 1 } or { 0.8, 0.8, 0.8 })
             GameTooltip:AddDoubleLine(L.expected, format("%s  (%s)", U.Fmt(e), U.FmtChange(dev)),
-                UI.MUTED[1], UI.MUTED[2], UI.MUTED[3], col[1], col[2], col[3])
+                0.8, 0.8, 0.8, col[1], col[2], col[3])
         end
     end
     if rec.t > 0 then
         local eff = U.EffOf(rec.s)
-        local r, g, b = unpack(UI.EFF)
-        GameTooltip:AddDoubleLine(L.effLabel, format("%s  %d%%", U.Fmt(eff), U.Pct(eff, rec.t)), r, g, b, r, g, b)
+        GameTooltip:AddDoubleLine(L.effLabel, format("%s  %d%%", U.Fmt(eff), U.Pct(eff, rec.t)), 1, 0.82, 0.3, 1, 0.82, 0.3)
         for _, st in ipairs(U.STATES) do
             local v = rec.s[st] or 0
             if v > 0 then
-                local col = UI.COLOR[st]
+                local col = UI.TipColor(st)
                 GameTooltip:AddDoubleLine(L[st], format("%s  %d%%", U.Fmt(v), U.Pct(v, rec.t)), col[1], col[2], col[3], 1, 1, 1)
             end
         end
@@ -223,11 +249,11 @@ end
 local function MakeTabButton(def, x)
     local b = CreateFrame("Button", nil, W.f)
     b:SetSize(72, 24)
-    b:SetPoint("TOPLEFT", x, -6)
+    b:SetPoint("TOPLEFT", x + UI.PAD_X, -6 - UI.PAD_TOP)
     b.label = UI.Text(b, "GameFontNormal", "CENTER", 72)
     b.label:SetPoint("CENTER", 0, 0)
     b.label:SetText(def.label)
-    b.ul = UI.Rect(b, 1, 0.5, 0.2, 1)
+    b.ul = UI.Rect(b, UI.HEAD[1], UI.HEAD[2], UI.HEAD[3], 1)
     b.ul:SetPoint("BOTTOMLEFT", 6, 0)
     b.ul:SetPoint("BOTTOMRIGHT", -6, 0)
     b.ul:SetHeight(2)
@@ -237,7 +263,8 @@ end
 
 local function BuildLegend(f)
     local lg = CreateFrame("Frame", nil, f)
-    lg:SetAllPoints(f)
+    lg:SetPoint("TOPLEFT", UI.PAD_X, -UI.PAD_TOP)
+    lg:SetPoint("BOTTOMRIGHT", -UI.PAD_X, UI.PAD_BOTTOM)
     W.legend = lg
     -- both rows share the same columns
     local lblEff, lblInv = UI.Text(lg, "GameFontNormalSmall"), UI.Text(lg, "GameFontNormalSmall")
@@ -270,15 +297,32 @@ local function BuildLegend(f)
     pl:SetTextColor(unpack(UI.MUTED))
 end
 
+-- Parchment page: the quest frame's atlas if the client has one, else the classic
+-- quest background file, else a plain parchment colour
+function UI.Parchment(f)
+    local bg = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+    bg:SetPoint("TOPLEFT", 11, -11)
+    bg:SetPoint("BOTTOMRIGHT", -11, 11)
+    for _, atlas in ipairs(UI.PARCHMENT_ATLAS) do
+        if C_Texture and C_Texture.GetAtlasInfo and U.Safe(C_Texture.GetAtlasInfo, atlas) then
+            bg:SetAtlas(atlas)
+            return bg
+        end
+    end
+    if bg:SetTexture(UI.PARCHMENT_FILE) then return bg end
+    bg:SetColorTexture(UI.PARCHMENT_COLOR[1], UI.PARCHMENT_COLOR[2], UI.PARCHMENT_COLOR[3], 1)
+    return bg
+end
+
 function UI.Build()
     local f = CreateFrame("Frame", "TimeLedgerFrame", UIParent, "BackdropTemplate")
     W.f = f
     f:SetSize(UI.FW, UI.FH)
     f:SetPoint("CENTER")
     f:SetFrameStrata("HIGH")
-    f:SetBackdrop({ bgFile = UI.WHITE, edgeFile = UI.WHITE, edgeSize = 1 })
-    f:SetBackdropColor(0.07, 0.07, 0.09, 0.95)
-    f:SetBackdropBorderColor(0.3, 0.3, 0.36, 1)
+    -- the classic dialog border around a parchment page, like the quest frame
+    f:SetBackdrop({ edgeFile = UI.BORDER, edgeSize = 32, insets = { left = 11, right = 11, top = 11, bottom = 11 } })
+    UI.Parchment(f)
     f:SetMovable(true)
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
@@ -288,16 +332,18 @@ function UI.Build()
     f:Hide()
     tinsert(UISpecialFrames, "TimeLedgerFrame")
 
-    local title = UI.Text(f, "GameFontNormal")
-    title:SetPoint("TOPLEFT", 14, -12)
+    local title = UI.Text(f, "QuestTitleFont")
+    title:SetTextColor(unpack(UI.INK))
+    title:SetPoint("TOPLEFT", 14 + UI.PAD_X, -12 - UI.PAD_TOP)
     title:SetText(L.title)
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -2, -2)
+    close:SetPoint("TOPRIGHT", -5, -5)
 
     for i, def in ipairs(tabs) do
         MakeTabButton(def, 104 + (i - 1) * 74)
         local page = CreateFrame("Frame", nil, f)
-        page:SetAllPoints(f)
+        page:SetPoint("TOPLEFT", UI.PAD_X, -UI.PAD_TOP)
+        page:SetPoint("BOTTOMRIGHT", -UI.PAD_X, UI.PAD_BOTTOM)
         page:Hide()
         W.pages[def.key] = page
         def.Build(page)

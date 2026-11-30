@@ -23,7 +23,7 @@ local function NewCol1(page, i)
     c.segs = {}
     for _, st in ipairs(U.STATES) do c.segs[st] = UI.Rect(c, unpack(UI.COLOR[st])) end
     c.pri = UI.PriorBox(c)
-    c.exp = UI.Rect(c, 1, 1, 1, 0.85, "OVERLAY")
+    c.exp = UI.Rect(c, UI.INK[1], UI.INK[2], UI.INK[3], 0.9, "OVERLAY")
     c.exp:SetHeight(2)
     c.tag = UI.Text(page, "GameFontHighlightSmall", "CENTER", 40)
     V.c1[i] = c
@@ -35,10 +35,10 @@ local function NewCol2(page, i)
     c:EnableMouse(true)
     c:SetScript("OnEnter", UI.LevelTip)
     c:SetScript("OnLeave", UI.HideTip)
-    c.bg = UI.Rect(c, 1, 1, 1, 0.05)
+    c.bg = UI.Shade(c, 0.07)
     c.segs = {}
     for _, st in ipairs(U.STATES) do c.segs[st] = UI.Rect(c, unpack(UI.COLOR[st])) end
-    c.xp = UI.Rect(c, UI.EFF[1], UI.EFF[2], UI.EFF[3], 0.85)
+    c.xp = UI.Rect(c, UI.EFF[1], UI.EFF[2], UI.EFF[3], 0.9)
     V.c2[i] = c
     return c
 end
@@ -248,7 +248,7 @@ local function Refresh()
         end
         local nearCur = curCharted and lv ~= cur and abs(lv - cur) < step / 2
         if (lv % step == 0 and not nearCur) or lv == cur or n == 1 then
-            local r, g, bl = 1, 1, 1
+            local r, g, bl = unpack(UI.INK)
             if lv == cur then r, g, bl = unpack(UI.CUR) end
             a:ClearAllPoints(); a:SetPoint("TOPLEFT", page, "TOPLEFT", x + cw / 2 - 15, -(T1 + H1 + 4)); a:SetText(tostring(lv)); a:SetTextColor(r, g, bl); a:Show()
             b:ClearAllPoints(); b:SetPoint("TOPLEFT", page, "TOPLEFT", x + cw / 2 - 15, -(T2 + H2 + 4)); b:SetText(tostring(lv)); b:SetTextColor(r, g, bl); b:Show()

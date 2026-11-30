@@ -53,7 +53,7 @@ The addon switches between English and Simplified Chinese automatically, followi
 ## Good to know
 
 - **Time before install**: on first run the addon reads your total played time and adds the time you played before installing it. The game only reports a total, so that time has no breakdown; earlier levels are merged into one row (for example "Lv 1-11").
-- **XP, deaths, zones per category, sessions and play hours** are recorded from version 1.0 on. Levels recorded with older versions show their time but not these details.
+- **XP, deaths, zones per category, sessions and play hours** are recorded from version 1.61.0 on. Levels recorded with older versions show their time but not these details.
 - **Loading screens are not counted**, so the total is slightly lower than /played; `/tl check` shows the difference.
 - Apart from combat, time is recorded once a minute by default and filed under what you were doing at that moment. Over many minutes this gives accurate shares; a single short level can be off by several percent, which is why the category chart averages neighbouring levels.
 - The estimate of the time to max level extrapolates your recent levels. It is played time, and it gets better the more levels you complete.
@@ -76,7 +76,7 @@ The previews are rendered from the addon's own code with demo data (see `tools/p
 
 - `tests/run.sh` runs everything: luacheck, unit tests of the analysis, simulated play sessions against the real addon code (events, timers, restricted values, data upgrades, every tab and control in both languages) and layout checks of every tab. `tests/run.sh --no-render` skips the browser part.
 - `tools/preview/run.sh <dir>` renders every tab to PNG; see `tools/preview/README.md`.
-- Releases: pushing a tag such as `v1.0.0` packages the addon and uploads it to CurseForge (see `.github/workflows/release.yml` for the one-time setup).
+- Releases: pushing a tag such as `v1.61.0` packages the addon and uploads it to CurseForge (see `.github/workflows/release.yml` for the one-time setup).
 
 ## License
 

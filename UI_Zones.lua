@@ -40,7 +40,7 @@ local function ZoneTip(row)
         for _, st in ipairs(U.STATES) do
             local v = e.s[st] or 0
             if v > 0 then
-                local c = UI.COLOR[st]
+                local c = UI.TipColor(st)
                 GameTooltip:AddDoubleLine(L[st], format("%s  %d%%", U.Fmt(v), U.Pct(v, e.detail)), c[1], c[2], c[3], 1, 1, 1)
             end
         end
@@ -82,7 +82,7 @@ local function Build(page)
         r:SetSize(676, ROW_H)
         r:SetPoint("TOPLEFT", 12, TOP - 2 - (i - 1) * ROW_H)
         r:SetHighlightTexture(UI.WHITE)
-        r:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
+        r:GetHighlightTexture():SetVertexColor(UI.SHADE[1], UI.SHADE[2], UI.SHADE[3], 0.10)
         r:SetScript("OnEnter", ZoneTip)
         r:SetScript("OnLeave", UI.HideTip)
         r.cells = {}
@@ -91,7 +91,7 @@ local function Build(page)
             fs:SetPoint("LEFT", col.x - 12, 0)
             r.cells[col.key] = fs
         end
-        r.bar = UI.Rect(r, 0.9, 0.7, 0.25, 0.18, "BACKGROUND")
+        r.bar = UI.Rect(r, UI.EFF[1], UI.EFF[2], UI.EFF[3], 0.14, "BACKGROUND")
         r.bar:SetPoint("LEFT", 0, 0)
         r.bar:SetHeight(ROW_H - 4)
         V.rows[i] = r
@@ -134,8 +134,8 @@ local function Refresh()
     for _, e in ipairs(list) do topT = max(topT, e.t) end
     for _, col in ipairs(COLS) do
         local b = V.heads[col.key]
-        -- the sorted column is shown in white
-        if sortKey == col.key then b.label:SetTextColor(1, 1, 1) else b.label:SetTextColor(1, 0.82, 0) end
+        -- the sorted column is shown in dark ink
+        if sortKey == col.key then b.label:SetTextColor(unpack(UI.INK)) else b.label:SetTextColor(unpack(UI.HEAD)) end
     end
     for i = 1, ROWS do
         local r, e = V.rows[i], list[offset + i]

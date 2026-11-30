@@ -22,8 +22,8 @@ local function Build(page)
         r:SetSize(376, ROW_H)
         r:SetPoint("TOPLEFT", hx, -56 - (i - 1) * ROW_H)
         r:SetHighlightTexture(UI.WHITE)
-        r:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
-        r.sel = UI.Rect(r, 1, 1, 1, 0.13, "BACKGROUND")
+        r:GetHighlightTexture():SetVertexColor(UI.SHADE[1], UI.SHADE[2], UI.SHADE[3], 0.10)
+        r.sel = UI.Shade(r, 0.16, "BACKGROUND")
         r.sel:SetAllPoints()
         r.label = UI.Text(r, "GameFontNormalSmall", "LEFT", 56)
         r.label:SetPoint("LEFT", 4, 0)
@@ -47,7 +47,7 @@ local function Build(page)
     end
     UI.Hline(page, hx, -56 - ROW_H, 376, 0.12)   -- "All" stays on top, levels scroll below it
 
-    local div = UI.Rect(page, 1, 1, 1, 0.1)
+    local div = UI.Shade(page, 0.25)
     div:SetPoint("TOPLEFT", 396, -36)
     div:SetPoint("BOTTOMLEFT", 396, 60)
     div:SetWidth(1)
@@ -67,7 +67,7 @@ local function Build(page)
     V.title = UI.Text(page, "GameFontNormal", "LEFT", 270); V.title:SetPoint("TOPLEFT", X0, -40)
     V.sum = UI.Text(page, "GameFontHighlightSmall", "LEFT", 270); V.sum:SetPoint("TOPLEFT", X0, -60)
     V.prior = UI.Text(page, "GameFontHighlightSmall", "LEFT", 270); V.prior:SetPoint("TOPLEFT", X0, -76)
-    V.prior:SetTextColor(0.7, 0.7, 0.72)
+    V.prior:SetTextColor(unpack(UI.MUTED))
     V.info = UI.Text(page, "GameFontHighlightSmall", "LEFT", 270, true); V.info:SetPoint("TOPLEFT", X0, -100)
     V.info:SetTextColor(unpack(UI.MUTED))
     V.info:SetText(L.priorInfo)
@@ -83,7 +83,7 @@ local function Build(page)
         return h
     end
     V.hEff = Header(-98, L.grpEff, unpack(UI.EFF))
-    V.hInv = Header(-174, L.grpInv, 0.72, 0.72, 0.74)
+    V.hInv = Header(-174, L.grpInv, unpack(UI.MUTED))
 
     local ys = { combat = -116, travel = -134, taxi = -152, idle = -192, afk = -210, dead = -228 }
     for _, st in ipairs(U.STATES) do
@@ -104,7 +104,7 @@ local function Build(page)
         local m, y = {}, -274 - (i - 1) * 16
         m.name = UI.Text(page, "GameFontHighlightSmall", "LEFT", 112)
         m.name:SetPoint("TOPLEFT", X0, y)
-        m.bar = UI.ShareBar(page, 44, 10, 0.9, 0.7, 0.25)
+        m.bar = UI.ShareBar(page, 44, 10, unpack(UI.EFF))
         m.bar:SetPoint("TOPLEFT", X0 + 116, y - 2)
         m.val, m.pct = ValCols(y)
         V.mrows[i] = m
@@ -143,7 +143,7 @@ local function Refresh()
                 t, p, s = rec.t, rec.p or 0, rec.s
                 r.label:SetText(UI.LevelLabel(key))
             end
-            if key == cur then r.label:SetTextColor(unpack(UI.CUR)) else r.label:SetTextColor(1, 0.82, 0) end
+            if key == cur then r.label:SetTextColor(unpack(UI.CUR)) else r.label:SetTextColor(unpack(UI.HEAD)) end
             local total = t + p
             r.time:SetText(U.Fmt(total))
             r.eff:SetText(t > 0 and U.Fmt(U.EffOf(s)) or "-")
