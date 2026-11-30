@@ -5,3 +5,7 @@ ignore:
   - tests
   - .luacheckrc
   - .github
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
