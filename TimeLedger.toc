@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: TimeLedger
+## Title-zhCN: 时间账本
+## Notes: Per-level playtime ledger: map, combat, travel, flight vs idle, AFK, dead. In-game chart UI. Type /tl
+## Notes-zhCN: 按等级记录游戏时长：地图、战斗、跑路、飞行与静止、AFK、死亡，并用图表显示。输入 /tl 打开
+## Author: Ian Charis
+## Version: 0.3.0
+## Category: Miscellaneous
+## SavedVariablesPerCharacter: TimeLedgerDB
+
+TimeLedger.lua
