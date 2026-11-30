@@ -26,21 +26,32 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Tag the version from TimeLedger.toc
+      - name: Decide the version to release
         id: tag
-        if: github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          v=$(sed -n 's/^## Version: *//p' TimeLedger.toc | tr -d '\r')
-          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then
-            echo "v$v is already released"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          v="v$(sed -n 's/^## Version: *//p' TimeLedger.toc | tr -d '\r')"
+          # a version counts as released once its GitHub release exists (the packager creates it)
+          if gh release view "$v" >/dev/null 2>&1; then
+            echo "$v is already released"
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "v$v" -m "TimeLedger $v"
-          git push origin "v$v"
+          # (re)tag this commit: a tag without a release is left over from an unfinished run
+          git tag -f -a "$v" -m "TimeLedger ${v#v}"
+          git push -f origin "refs/tags/$v"
+          echo "tag=$v" >> "$GITHUB_OUTPUT"
 
       - name: Package and upload
         if: steps.tag.outputs.skip != 'true'
-        uses: BigWigsMods/packager@v2
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/BigWigsMods/packager/v2/release.sh -o "$RUNNER_TEMP/release.sh"
+          # run as a tag build of the version tag (the packager skips branch builds whose commit is tagged)
+          GITHUB_REF="refs/tags/${{ steps.tag.outputs.tag }}" bash "$RUNNER_TEMP/release.sh"
