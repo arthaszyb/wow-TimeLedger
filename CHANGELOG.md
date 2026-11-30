@@ -1,48 +1,46 @@
 # Changelog
 
-## 0.3.1
-- Clearer wording throughout the window, tooltips and chat messages; "AFK" is now shown as "暂离" in the Chinese client.
-- Detail panel: times and percentages are in aligned columns; zones also show their share.
-- The merged "Lv 1-N" row (played before install) now explains why it has no breakdown instead of listing empty rows.
-- The current level is highlighted in green instead of marked with "*", and labelled "current" in titles and tooltips.
-- Hovering a level in the list shows the same breakdown tooltip as the charts; tooltips now include percentages.
-- Charts: the time axis uses round steps (for example 0 / 1h / 2h / 3h); level labels are round numbers; the effective-share chart uses the same gold as the "Effective" numbers.
-- Long zone names no longer wrap into the next row.
-- Times under half a minute show as "<1m" instead of "0m".
-- The last moments before a level-up are now credited to the right level even right after logging in.
-- New `/tl help`; unknown commands show the help instead of toggling the window.
+## 1.0.0
+New tabs and analyses:
+- **Insights**: estimated time to max level (as a range, and in days at your recent play time), recent pace, personal records, milestones, and findings in plain words.
+- **Charts**: the time-per-level chart marks the time your own trend predicts and labels unusually slow or fast levels; the second chart switches between the category mix per level (3-level average) and XP per hour.
+- **Zones**: leveling route and a sortable zone table with time, effective share, XP per hour, deaths and level range.
+- **Habits**: weekday-by-hour map of when you play, sessions, solo / group / instance with XP per hour, mount effect, rested bonus, XP sources, deaths and average corpse-run time.
+- **Alts**: all your characters with average time per level in 10-level bands, and a head-to-head on shared levels.
+- Level tooltips show the expected time, XP per hour, quest XP share and deaths.
 
-- 窗口、提示和聊天信息的措辞更清楚；中文客户端中 “AFK” 改为 “暂离”。
-- 详情面板的时长与百分比分列对齐；常去区域也显示占比。
-- 合并的 “Lv 1-N” 一行（安装前完成的等级）改为说明为什么没有明细，不再列出一排空数据。
-- 当前等级用绿色标出（不再用 “*”），标题和提示中注明 “当前”。
-- 鼠标指向概览中的等级也会显示明细提示；提示中增加百分比。
-- 图表：时间轴改为整点刻度（如 0 / 1h / 2h / 3h），等级标签取整；有效占比图改用与 “有效” 数值相同的金色。
-- 过长的区域名不再折行压到下一行。
-- 不足半分钟的时间显示为 “<1m”，不再显示 “0m”。
-- 刚登录不久就升级时，升级前的那段时间也能记到正确的等级。
-- 新增 `/tl help`；输入无法识别的命令时显示帮助，而不是开关窗口。
+Newly recorded (from this version on): XP per level and per zone, quest XP, rested bonus XP, deaths per zone, time per zone and category, solo / group / instance time, mounted travel, sessions and play hours.
+
+Other:
+- The window follows the game client's language: Simplified Chinese on zhCN clients, English everywhere else.
+- Game values that are hidden from addons in restricted situations (for example during combat) are skipped safely.
+- `/tl <tab>` opens a tab directly.
+- Existing records are kept and upgraded automatically.
+
+## 0.3.1
+- Clearer wording in the window, tooltips and chat messages; the Chinese client uses the game's own term for AFK.
+- Detail panel: times and percentages in aligned columns; zones show their share.
+- The merged "Lv 1-N" row explains why it has no breakdown.
+- The current level is highlighted in green; the "All" row stays at the top of the list.
+- Hovering a level in the list shows its breakdown; tooltips include percentages.
+- Charts: round time-axis steps and level labels; the effective-share chart uses the same gold as the effective numbers; time before install is drawn as an outlined box and is in the legend.
+- Long zone names no longer wrap into the next row; times under half a minute show as "<1m".
+- The last moments before a level-up are credited to the right level even right after logging in.
+- New `/tl help`.
 
 ## 0.3.0
 - Removed the Safe zone category: where you are no longer matters, so moving in a city counts as Travel.
 - Removed the Loading category; loading screens are no longer counted.
-- Time played before install now only adds to the total and is not part of any percentage.
-- Existing records are converted automatically.
+- Time played before install only adds to the total and is not part of any percentage.
 
 ## 0.2.0
-- Time is split into effective leveling time (combat / travel / flight) and ineffective time (grey tones, drawn after it).
+- Effective leveling time (combat / travel / flight) vs. ineffective time (grey, drawn after it).
 - Every level and the total show their effective time.
-- New Charts tab: time per level (effective vs ineffective) and effective share per level, with hover details.
-- `/tl charts` opens the Charts tab directly.
+- New Charts tab: time per level and effective share per level, with hover details.
 
 ## 0.1.1
-- Fix: totals now include time played before the addon was installed (read once from /played).
+- Fix: totals include time played before the addon was installed.
 - Fix: truncated category names in the detail panel.
 
 ## 0.1.0
-- First release.
-- Per-level playtime ledger: combat, travel, flight, safe zone, idle, AFK, dead, loading.
-- Time per level and per zone; in-game stacked bar chart (`/tl`).
-- Combat time is measured exactly from entering to leaving combat.
-- Records once a minute by default (`/tl interval`), shown to the minute.
-- `/tl check` compares the recorded total with /played.
+- First release: per-level playtime by category and zone, in-game chart, `/tl check`, `/tl interval`.

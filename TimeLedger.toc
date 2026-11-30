@@ -1,11 +1,23 @@
 ## Interface: 16001
 ## Title: TimeLedger
 ## Title-zhCN: 时间账本
-## Notes: See where your leveling time goes: combat, travel, flights, idle, AFK and deaths, level by level, with charts. Type /tl
-## Notes-zhCN: 看看每一级的时间都花在了哪里：战斗、跑路、飞行、静止、暂离、死亡，附图表。输入 /tl 打开
+## Notes: See where your leveling time goes, level by level: combat, travel, flights, idle, AFK and deaths, with charts, pace and ETA, zones, play habits and alt comparison. Type /tl
+## Notes-zhCN: 看看每一级的时间都花在了哪里：战斗、跑路、飞行、静止、暂离、死亡，附图表、升级节奏与预计满级时间、区域、游戏习惯和角色对比。输入 /tl 打开
 ## Author: Ian Charis
-## Version: 0.3.1
+## Version: 1.0.0
 ## Category: Miscellaneous
+## SavedVariables: TimeLedgerAccountDB
 ## SavedVariablesPerCharacter: TimeLedgerDB
 
-TimeLedger.lua
+Locale.lua
+Util.lua
+Tracker.lua
+Analysis.lua
+UI.lua
+UI_Overview.lua
+UI_Charts.lua
+UI_Insights.lua
+UI_Zones.lua
+UI_Habits.lua
+UI_Alts.lua
+Main.lua

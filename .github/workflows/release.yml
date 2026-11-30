@@ -1,0 +1,27 @@
+# Builds the addon zip and uploads it to CurseForge (and a GitHub release) when a version tag is pushed.
+# One-time setup:
+#   1. Add "## X-Curse-Project-ID: <your project id>" to TimeLedger.toc.
+#   2. Create a CurseForge API token (CurseForge > My Profile > API tokens) and add it to this
+#      repository as the secret CF_API_KEY (GitHub > Settings > Secrets and variables > Actions).
+# Release: push a tag such as v1.0.0 (git tag v1.0.0 && git push origin v1.0.0).
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2

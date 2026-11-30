@@ -1,0 +1,7 @@
+package-as: TimeLedger
+
+ignore:
+  - tools
+  - tests
+  - .luacheckrc
+  - .github

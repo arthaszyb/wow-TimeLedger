@@ -1,68 +1,44 @@
-# TimeLedger 时间账本
+# TimeLedger
 
-看看每一级的时间都花在了哪里：打怪、跑路、坐飞行点，还是站着发呆、暂离、跑尸。
+See where your leveling time goes, level by level: fighting, running around, taking flights, standing still, AFK or dead. TimeLedger turns that into charts, your own leveling pace with an estimate of the time to max level, the zones that pay off best, when you play, and how your characters compare.
 
-[English](#english)
+The addon switches between English and Simplified Chinese automatically, following the game client's language.
 
-## 功能
-- **每级一本账**：每个等级用了多久，其中多少是真正在升级（战斗、跑路、飞行），多少是静止、暂离和死亡。
-- **常去区域**：每个等级（或全部等级）在哪些区域待得最久。
-- **图表**：每级用时的堆叠柱状图，以及每级的有效占比。鼠标指向某一级可以看到完整明细。
-- **安装前的时间也算上**：第一次运行时会自动读取游戏里的总游戏时间（/played），把安装插件之前玩的时间补进总计。
+![Insights](docs/screenshots/insights.png)
 
-## 命令
-| 命令 | 作用 |
-| --- | --- |
-| `/tl` | 打开或关闭窗口（也可以用 `/timeledger`） |
-| `/tl charts` | 直接打开图表页 |
-| `/tl check` | 与游戏的总游戏时间（/played）对比 |
-| `/tl interval 秒数` | 记录间隔，默认 60 秒，可设 1-600 |
-| `/tl reset` | 清空本角色的记录（需要再输入 `/tl reset confirm` 确认） |
-| `/tl help` | 列出以上命令 |
+## Features
 
-## 时间怎么分类
-| 分类 | 含义 |
-| --- | --- |
-| 战斗 | 处于战斗状态的时间，按进出战斗精确计时 |
-| 跑路 | 在移动（包括在主城里走动） |
-| 飞行 | 乘坐飞行点 |
-| 静止 | 在线但没有移动，比如和 NPC 对话、逛拍卖行、做专业 |
-| 暂离 | 处于暂离（AFK）状态 |
-| 死亡 | 死亡或灵魂状态，包括跑尸 |
+**Overview** - every level with a stacked bar of how its time was spent, the effective leveling time, and the zones you spent it in.
 
-**有效升级时间** = 战斗 + 跑路 + 飞行。静止、暂离、死亡算作无效时间，在条形图中用灰色画在后面。
+**Charts**
+- Time per level, with a marker for the time your own trend predicts. Levels that were much slower or faster than that are labelled.
+- Switch the second chart between the mix of categories per level and XP per hour.
 
-## 需要知道的
-- **安装前的时间**：游戏只提供总时长，没有分类和区域明细。当前等级在安装前玩过的部分会算进该等级；更早的等级合并成一行（例如 “Lv 1-11”），只显示总时长，不画进图表。
-- **读条画面不计入**，所以插件的总计会比 /played 略少，`/tl check` 可以看到差额。
-- 除战斗外，其他分类默认每分钟记录一次，按记录那一刻的状态归类。时间玩得越久，比例越准；单看几分钟会有误差。需要更精确可以用 `/tl interval` 调短间隔。
-- 窗口每次记录时刷新，所以数字最多会晚一个间隔。
-- 记录在登出或 `/reload` 时保存；如果游戏崩溃，这次上线的记录会丢失。
-- 数据按角色分别保存。
+**Insights**
+- Pace: estimated played time to max level, as a range, and in days at your recent play time.
+- Personal records: fastest and slowest level, best effective share, best XP per hour, most deaths, longest session.
+- Milestones: hours played, in combat and on flights, and deaths.
+- Findings in plain words, for example which level was slowest compared with your trend and what the extra time was spent on, where your XP comes from, your best zone, and whether grouping pays off for you.
 
----
+**Zones** - your leveling route, and a sortable table of zones with time, effective share, XP per hour, deaths and level range.
 
-## English
+**Habits** - a weekday-by-hour map of when you play, sessions, solo vs. group vs. instance, the effect of your mount, the rested bonus, and deaths with the average corpse-run time.
 
-See where your leveling time goes: fighting, running around, taking flights, or standing still, AFK and corpse runs.
+**Alts** - every character that uses TimeLedger, with the average time per level in 10-level bands, plus a head-to-head with the character you have the most completed levels in common with.
 
-### Features
-- **A ledger for every level**: how long each level took, how much of it was actual leveling (combat, travel, flights) and how much was idle, AFK or dead.
-- **Top zones**: the zones you spent the most time in, for each level or for all levels.
-- **Charts**: stacked columns of time per level and the effective share per level. Hover a level for its full breakdown.
-- **Time before install counts too**: on first run the addon reads your total played time (/played) and adds the time you played before installing it.
+## Commands
 
-### Commands
 | Command | What it does |
 | --- | --- |
 | `/tl` | Open or close the window (`/timeledger` also works) |
-| `/tl charts` | Open the Charts tab |
+| `/tl overview`, `charts`, `insights`, `zones`, `habits`, `alts` | Open a tab |
 | `/tl check` | Compare with the game's total played time (/played) |
 | `/tl interval <seconds>` | Recording interval, default 60, range 1-600 |
 | `/tl reset` | Delete this character's records (confirm with `/tl reset confirm`) |
-| `/tl help` | List these commands |
+| `/tl help` | List the commands |
 
-### Categories
+## Categories
+
 | Category | Meaning |
 | --- | --- |
 | Combat | Time in combat, timed exactly from entering to leaving combat |
@@ -72,12 +48,36 @@ See where your leveling time goes: fighting, running around, taking flights, or 
 | AFK | Flagged as AFK |
 | Dead | Dead or a ghost, including corpse runs |
 
-**Effective leveling time** = combat + travel + flight. Idle, AFK and dead count as ineffective and are drawn in grey after it.
+**Effective leveling time** = combat + travel + flight.
 
-### Good to know
-- **Time before install**: the game only reports a total, with no breakdown. Time you played at your current level before installing counts toward that level; earlier levels are merged into one row (for example "Lv 1-11") that shows only the total and is not charted.
-- **Loading screens are not counted**, so the addon total is slightly lower than /played; `/tl check` shows the difference.
-- Apart from combat, time is recorded once a minute by default and filed under what you were doing at that moment. The longer you play, the more accurate the shares get; a few minutes on their own can be off. Use `/tl interval` for a shorter interval.
-- The window refreshes each time it records, so numbers can lag by up to one interval.
+## Good to know
+
+- **Time before install**: on first run the addon reads your total played time and adds the time you played before installing it. The game only reports a total, so that time has no breakdown; earlier levels are merged into one row (for example "Lv 1-11").
+- **XP, deaths, zones per category, sessions and play hours** are recorded from version 1.0 on. Levels recorded with older versions show their time but not these details.
+- **Loading screens are not counted**, so the total is slightly lower than /played; `/tl check` shows the difference.
+- Apart from combat, time is recorded once a minute by default and filed under what you were doing at that moment. Over many minutes this gives accurate shares; a single short level can be off by several percent, which is why the category chart averages neighbouring levels.
+- The estimate of the time to max level extrapolates your recent levels. It is played time, and it gets better the more levels you complete.
 - Records are saved on logout or `/reload`; if the game crashes, that session's records are lost.
-- Data is kept separately for each character.
+- Data is kept per character; a compact summary of each character is shared across your account for the Alts tab.
+
+## Preview
+
+| Overview | Charts |
+| --- | --- |
+| ![Overview](docs/screenshots/overview-lv37.png) | ![Charts](docs/screenshots/charts-hover.png) |
+| **Zones** | **Habits** |
+| ![Zones](docs/screenshots/zones.png) | ![Habits](docs/screenshots/habits.png) |
+| **Alts** | |
+| ![Alts](docs/screenshots/alts.png) | |
+
+The previews are rendered from the addon's own code with demo data (see `tools/preview`); fonts differ slightly from the game.
+
+## Development
+
+- `tests/run.sh` runs everything: luacheck, unit tests of the analysis, simulated play sessions against the real addon code (events, timers, restricted values, data upgrades, every tab and control in both languages) and layout checks of every tab. `tests/run.sh --no-render` skips the browser part.
+- `tools/preview/run.sh <dir>` renders every tab to PNG; see `tools/preview/README.md`.
+- Releases: pushing a tag such as `v1.0.0` packages the addon and uploads it to CurseForge (see `.github/workflows/release.yml` for the one-time setup).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
