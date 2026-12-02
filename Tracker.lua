@@ -1,6 +1,7 @@
 -- Data collection.
 --
--- Time: combat is timed exactly from PLAYER_REGEN_DISABLED/ENABLED; the rest of each
+-- Time: combat is timed exactly from PLAYER_REGEN_DISABLED/ENABLED and filed as
+-- "combat" in the open world or "dungeon" inside an instance; the rest of each
 -- sampling interval is filed under a snapshot of the state at sample time
 -- (dead > AFK > flight > travel > idle). Everything is stored per character in
 -- TimeLedgerDB as integer milliseconds; a compact per-level summary of every
@@ -123,8 +124,9 @@ local function Record(ms, lvOverride, combatMs)
 
     combatMs = min(combatMs or 0, ms)
     if combatMs > 0 then
-        Add(rec.s, "combat", combatMs)
-        Add(mx, "combat", combatMs)
+        local cst = ctx == "inst" and "dungeon" or "combat"
+        Add(rec.s, cst, combatMs)
+        Add(mx, cst, combatMs)
     end
     local rest = ms - combatMs
     if rest > 0 then

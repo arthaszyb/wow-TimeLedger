@@ -92,6 +92,29 @@ T.test("combat is timed exactly from the combat events", function()
     NoErrors()
 end)
 
+T.test("combat inside an instance is filed as dungeon, open-world combat as combat", function()
+    Fresh({ level = 20, mapID = 40, mapNames = { [40] = "Westfall", [41] = "Deadmines" } })
+    WOW.advance(30)
+    WOW.fire("PLAYER_REGEN_DISABLED"); S.combat = true
+    WOW.advance(25)
+    WOW.fire("PLAYER_REGEN_ENABLED"); S.combat = false
+    WOW.advance(60)
+    S.inInstance, S.instanceType, S.inGroup, S.mapID = true, "party", true, 41
+    WOW.advance(30)
+    WOW.fire("PLAYER_REGEN_DISABLED"); S.combat = true
+    WOW.advance(40)
+    WOW.fire("PLAYER_REGEN_ENABLED"); S.combat = false
+    WOW.advance(60)
+    local r = Rec(20)
+    T.near(r.s.combat, 25 * SEC, 1.5 * SEC, "open-world combat")
+    T.near(r.s.dungeon, 40 * SEC, 1.5 * SEC, "instance combat")
+    T.near(r.mx[41].dungeon, 40 * SEC, 1.5 * SEC, "instance combat on the instance map")
+    T.eq(r.mx[41].combat, nil, "no open-world combat on the instance map")
+    T.near(WOW.ns.U.EffOf(r.s) - (r.s.travel or 0) - (r.s.taxi or 0), 65 * SEC, 3 * SEC, "both count as effective")
+    CheckInvariants(TimeLedgerDB)
+    NoErrors()
+end)
+
 T.test("loading screens are not counted", function()
     Fresh({ level = 10 })
     WOW.advance(60)

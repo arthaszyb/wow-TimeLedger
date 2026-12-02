@@ -6,8 +6,8 @@ ns.U = U
 local floor, ceil, abs, min, exp, log = math.floor, math.ceil, math.abs, math.min, math.exp, math.log
 local format, sort = string.format, table.sort
 
-U.STATES = { "combat", "travel", "taxi", "idle", "afk", "dead" }
-U.EFF_LIST = { "combat", "travel", "taxi" }
+U.STATES = { "combat", "dungeon", "travel", "taxi", "idle", "afk", "dead" }
+U.EFF_LIST = { "combat", "dungeon", "travel", "taxi" }
 U.INV_LIST = { "idle", "afk", "dead" }
 U.CONTEXTS = { "solo", "group", "inst" }
 U.HOUR = 3600000
@@ -206,5 +206,5 @@ end
 
 function U.EffOf(s)
     if not s then return 0 end
-    return (s.combat or 0) + (s.travel or 0) + (s.taxi or 0)
+    return (s.combat or 0) + (s.dungeon or 0) + (s.travel or 0) + (s.taxi or 0)
 end

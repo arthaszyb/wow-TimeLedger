@@ -14,7 +14,7 @@ local HOUR = 3600000
 ---------------------------------------------------------------------------
 -- builders
 ---------------------------------------------------------------------------
-local SHARES = { combat = 0.42, travel = 0.30, taxi = 0.05, idle = 0.13, afk = 0.07, dead = 0.03 }
+local SHARES = { combat = 0.36, dungeon = 0.06, travel = 0.30, taxi = 0.05, idle = 0.13, afk = 0.07, dead = 0.03 }
 
 -- a level record whose states sum exactly to t
 local function Level(t, shares, extra)

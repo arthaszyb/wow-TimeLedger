@@ -15,7 +15,7 @@ UI.FW, UI.FH = 700 + 2 * UI.PAD_X, 490 + UI.PAD_TOP + UI.PAD_BOTTOM
 -- Parchment theme, like the quest frame: dark ink on paper, no text shadows.
 -- Category colours are deep enough to read on parchment.
 UI.COLOR = {
-    combat = { 0.76, 0.18, 0.14 }, travel = { 0.17, 0.43, 0.76 }, taxi = { 0.47, 0.33, 0.74 },
+    combat = { 0.76, 0.18, 0.14 }, dungeon = { 0.08, 0.50, 0.44 }, travel = { 0.17, 0.43, 0.76 }, taxi = { 0.47, 0.33, 0.74 },
     idle = { 0.58, 0.52, 0.40 }, afk = { 0.38, 0.40, 0.46 }, dead = { 0.17, 0.17, 0.19 },
 }
 UI.INK = { 0.12, 0.08, 0.03 }      -- body text
@@ -291,7 +291,7 @@ local function BuildLegend(f)
     Row(lblInv, U.INV_LIST, 16)
     local pb = UI.PriorBox(lg)
     pb:SetSize(10, 10)
-    pb:SetPoint("BOTTOMLEFT", x0 + 3 * slot + 16, 17)
+    pb:SetPoint("BOTTOMLEFT", x0 + #U.INV_LIST * slot + 16, 17)
     local pl = UI.Text(lg, "GameFontHighlightSmall")
     pl:SetPoint("LEFT", pb, "RIGHT", 3, 0)
     pl:SetText(L.priorTip)
