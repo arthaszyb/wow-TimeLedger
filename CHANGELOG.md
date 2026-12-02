@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Combat is split into **World combat** (野外打怪) and **Instance** (副本): combat inside a dungeon, raid or battleground now has its own category and colour in the bars, charts, tooltips and legend, and counts as effective time. Levels recorded earlier keep all their combat under world combat.
+
 ## 1.61.0
 New tabs and analyses:
 - **Insights**: estimated time to max level (as a range, and in days at your recent play time), recent pace, personal records, milestones, and findings in plain words.

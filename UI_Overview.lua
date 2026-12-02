@@ -83,25 +83,25 @@ local function Build(page)
         return h
     end
     V.hEff = Header(-98, L.grpEff, unpack(UI.EFF))
-    V.hInv = Header(-174, L.grpInv, unpack(UI.MUTED))
+    V.hInv = Header(-192, L.grpInv, unpack(UI.MUTED))
 
-    local ys = { combat = -116, travel = -134, taxi = -152, idle = -192, afk = -210, dead = -228 }
+    local ys = { combat = -116, dungeon = -134, travel = -152, taxi = -170, idle = -210, afk = -228, dead = -246 }
     for _, st in ipairs(U.STATES) do
         local d, y = {}, ys[st]
-        d.name = Part(UI.Text(page, "GameFontHighlightSmall", "LEFT", 56))
+        d.name = Part(UI.Text(page, "GameFontHighlightSmall", "LEFT", 70))
         d.name:SetPoint("TOPLEFT", X0, y)
         d.name:SetText(L[st])
-        d.bar = UI.ShareBar(page, 100, 10, unpack(UI.COLOR[st]))
-        d.bar:SetPoint("TOPLEFT", X0 + 60, y - 2)
+        d.bar = UI.ShareBar(page, 86, 10, unpack(UI.COLOR[st]))
+        d.bar:SetPoint("TOPLEFT", X0 + 74, y - 2)
         d.val, d.pct = ValCols(y)
         Part(d.val); Part(d.pct)
         V.drows[st] = d
     end
 
-    V.mTitle = Part(UI.Text(page, "GameFontNormalSmall")); V.mTitle:SetPoint("TOPLEFT", X0, -256)
+    V.mTitle = Part(UI.Text(page, "GameFontNormalSmall")); V.mTitle:SetPoint("TOPLEFT", X0, -272)
     V.mTitle:SetText(L.maps)
     for i = 1, 8 do
-        local m, y = {}, -274 - (i - 1) * 16
+        local m, y = {}, -290 - (i - 1) * 16
         m.name = UI.Text(page, "GameFontHighlightSmall", "LEFT", 112)
         m.name:SetPoint("TOPLEFT", X0, y)
         m.bar = UI.ShareBar(page, 44, 10, unpack(UI.EFF))

@@ -9,6 +9,8 @@ ns.A = A
 local floor, max, min, abs, exp, log = math.floor, math.max, math.min, math.abs, math.exp, math.log
 local sort = table.sort
 local STATES, HOUR = U.STATES, U.HOUR
+local EFF = {}
+for _, st in ipairs(U.EFF_LIST) do EFF[st] = true end
 
 A.MIN_LEVEL_MS = 60000          -- shorter levels (skipped by a multi-level jump) are ignored
 A.MIN_TREND_LEVELS = 5
@@ -212,7 +214,7 @@ function A.Milestones(ctx, tot)
     tot = tot or A.Totals(ctx)
     local value = {
         played = (tot.t + tot.p) / HOUR,
-        combat = (tot.s.combat or 0) / HOUR,
+        combat = ((tot.s.combat or 0) + (tot.s.dungeon or 0)) / HOUR,
         taxi = (tot.s.taxi or 0) / HOUR,
         deaths = tot.d,
     }
@@ -346,7 +348,7 @@ function A.Zones(ctx)
                     for st, v in pairs(sm) do
                         e.detail = e.detail + v
                         U.Add(e.s, st, v)
-                        if st == "combat" or st == "travel" or st == "taxi" then e.eff = e.eff + v end
+                        if EFF[st] then e.eff = e.eff + v end
                     end
                 end
             end
@@ -600,7 +602,8 @@ function A.Findings(ctx, L, maps)
     local zones = A.Zones(ctx)
     local bestZone
     for _, e in ipairs(zones) do
-        if e.xph and e.detail >= A.BEST_ZONE_MS and (e.s.combat or 0) / e.detail >= A.BEST_ZONE_COMBAT
+        if e.xph and e.detail >= A.BEST_ZONE_MS
+            and ((e.s.combat or 0) + (e.s.dungeon or 0)) / e.detail >= A.BEST_ZONE_COMBAT
             and (not bestZone or e.xph > bestZone.xph) then bestZone = e end
     end
     if bestZone then add(string.format(L.fBestZone, zoneName(bestZone.id), U.FmtNum(bestZone.xph))) end

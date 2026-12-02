@@ -26,6 +26,16 @@ lib.ZONES = {
     { 78, "Un'Goro Crater", "安戈洛环形山", 48, 55 },
     { 83, "Winterspring", "冬泉谷", 53, 60 },
 }
+-- dungeons: id, en, zh, minLevel, maxLevel (ids outside the zone range)
+lib.DUNGEONS = {
+    { 1001, "The Deadmines", "死亡矿井", 18, 23 },
+    { 1002, "Shadowfang Keep", "影牙城堡", 22, 30 },
+    { 1003, "Blackfathom Deeps", "黑暗深渊", 24, 32 },
+    { 1004, "Scarlet Monastery", "血色修道院", 30, 45 },
+    { 1005, "Uldaman", "奥达曼", 41, 51 },
+    { 1006, "Zul'Farrak", "祖尔法拉克", 44, 54 },
+    { 1007, "Blackrock Depths", "黑石深渊", 52, 60 },
+}
 lib.CAPITALS = {
     { 84, "Stormwind City", "暴风城" },
     { 87, "Ironforge", "铁炉堡" },
@@ -39,6 +49,7 @@ function lib.mapNames()
     local zh, names = lib.isZh(), {}
     for _, z in ipairs(lib.ZONES) do names[z[1]] = zh and z[3] or z[2] end
     for _, z in ipairs(lib.CAPITALS) do names[z[1]] = zh and z[3] or z[2] end
+    for _, z in ipairs(lib.DUNGEONS) do names[z[1]] = zh and z[3] or z[2] end
     return names
 end
 
@@ -58,6 +69,7 @@ end
 function lib.xmaxFor(lv) return math.floor(400 + lv * lv * 45 + lv * 300) end
 function lib.baseMinutes(lv) return 2 * 40 * (180 / 40) ^ ((lv - 12) / 25) end
 
+-- "dungeon" (combat inside an instance) is carved out of combat afterwards, see makeLevel
 local STATES = { "combat", "travel", "taxi", "idle", "afk", "dead" }
 local RANGE = { combat = { 34, 46 }, travel = { 24, 34 }, taxi = { 2, 8 }, idle = { 7, 15 }, afk = { 1, 10 }, dead = { 0.5, 3 } }
 
@@ -180,6 +192,23 @@ function lib.new(seed)
         -- mounted travel
         rec.tm = 0
         if o.mountLv and lv >= o.mountLv then rec.tm = math.floor(s.travel * between(0.5, 0.8)) end
+
+        -- combat inside an instance: part of the instance time, moved from the busiest zone's
+        -- combat onto a dungeon map (no extra random draws, so the rest of the data is unchanged)
+        local dz
+        for _, z in ipairs(lib.DUNGEONS) do if lv >= z[4] and lv <= z[5] then dz = z end end
+        local big = ids[1]
+        for _, id in ipairs(ids) do if m[id] > m[big] then big = id end end
+        local D = dz and math.min(math.floor(rec.cx.inst * 0.6), mx[big].combat or 0) or 0
+        if D > 0 then
+            local dxp = math.floor(rec.mxp[big] * D / m[big])
+            s.combat, s.dungeon = s.combat - D, D
+            mx[big].combat = mx[big].combat - D
+            m[big] = m[big] - D
+            rec.mxp[big] = rec.mxp[big] - dxp
+            m[dz[1]], mx[dz[1]], rec.mxp[dz[1]] = D, { dungeon = D }, dxp
+            db.maps[dz[1]] = lib.isZh() and dz[3] or dz[2]
+        end
         return rec
     end
     g.makeLevel = makeLevel
@@ -227,7 +256,7 @@ function lib.new(seed)
             local s = rec.s or {}
             row.lv[lv] = {
                 t = (rec.t or 0) + (rec.p or 0), r = rec.t or 0,
-                e = (s.combat or 0) + (s.travel or 0) + (s.taxi or 0), x = rec.xp or 0,
+                e = (s.combat or 0) + (s.dungeon or 0) + (s.travel or 0) + (s.taxi or 0), x = rec.xp or 0,
             }
         end
         return row
