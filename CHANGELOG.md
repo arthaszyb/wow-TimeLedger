@@ -1,7 +1,7 @@
 # Changelog
 
-## Unreleased
-- Combat is split into **World combat** (野外打怪) and **Instance** (副本): combat inside a dungeon, raid or battleground now has its own category and colour in the bars, charts, tooltips and legend, and counts as effective time. Levels recorded earlier keep all their combat under world combat.
+## 1.62.0
+- Combat is split into **World combat** (野外打怪) and **Dungeon** (副本): combat inside a dungeon, raid or battleground now has its own category and colour in the bars, charts, tooltips and legend, and counts as effective time. Levels recorded earlier keep all their combat under world combat.
 
 ## 1.61.0
 New tabs and analyses:

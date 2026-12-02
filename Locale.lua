@@ -9,7 +9,7 @@ local en = {
     colLevel = "Level", colBar = "Breakdown", colEff = "Effective", colTotal = "Total",
     total = "Total", effLabel = "Effective", grpEff = "Effective", grpInv = "Ineffective",
     maps = "Top zones", unknown = "Unknown zone",
-    combat = "World combat", dungeon = "Instance", travel = "Travel", taxi = "Flight", idle = "Idle", afk = "AFK", dead = "Dead",
+    combat = "World combat", dungeon = "Dungeon", travel = "Travel", taxi = "Flight", idle = "Idle", afk = "AFK", dead = "Dead",
     legendEff = "Effective:", legendInv = "Ineffective:",
     priorLine = "incl. %s before install (no breakdown)", priorTip = "Before install (no breakdown)",
     priorInfo = "These levels were played before the addon was installed.\nThe game only reports their total time, without breakdown.",

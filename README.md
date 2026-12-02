@@ -42,16 +42,16 @@ The addon switches between English and Simplified Chinese automatically, followi
 | Category | Meaning |
 | --- | --- |
 | World combat | Time in combat in the open world, timed exactly from entering to leaving combat |
-| Instance | Time in combat inside an instance (dungeon, raid, battleground), timed the same way |
+| Dungeon | Time in combat inside an instance (dungeon, raid, battleground), timed the same way |
 | Travel | Moving, including walking around a city |
 | Flight | On a flight path |
 | Idle | Online but not moving: talking to NPCs, browsing the auction house, crafting |
 | AFK | Flagged as AFK |
 | Dead | Dead or a ghost, including corpse runs |
 
-**Effective leveling time** = world combat + instance + travel + flight.
+**Effective leveling time** = world combat + dungeon + travel + flight.
 
-Only combat is split by where it happens; travel, idle and the other categories include time spent inside instances. Levels recorded by earlier versions file all combat, including instances, under world combat.
+Only combat is split by where it happens; travel, idle and the other categories include time spent inside instances. Levels recorded before version 1.62.0 file all combat, including instances, under world combat.
 
 ## Good to know
 
