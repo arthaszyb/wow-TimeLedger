@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.63.0
 Topics: the window now has a row of topics at the top. **Leveling** holds the existing pages; new are **Reputation**, **Honor**, **Professions**, **Endgame** (This week, Instances) and **Gold**, each recorded from this version on, with estimates of the played time to the next goal at your recent pace.
 - **Reputation**: standing, recent gains, gain per hour played, time to the next standing and to Exalted, and where the gains came from. Battleground reputations that give a legacy point are marked.
 - **Honor**: PvP rank and the time to the next rank and the next legacy rank, honor and rank points per hour, honorable kills, battleground statistics (games, win rate, length, queue, honor per hour, kills) and recent games.
