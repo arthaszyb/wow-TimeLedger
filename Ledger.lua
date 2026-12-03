@@ -14,8 +14,11 @@
 --   wk[weekStart] = { t = ms, a = { [act] = { [state] = ms } } }     only at max level; weekStart = epoch of the weekly reset
 --   rep[factionID] = { n = name, v = standing, r = reaction, lo, hi = thresholds of the reaction,
 --                      g = net gain, m = { [mapID] = gain }, a = { [act] = gain }, at = epoch of the last gain }
---   prof[skillID] = { n = name, r = rank, mx = max rank, h = { { rank, tp, epoch }, ... } }  first rank seen, then one
+--   prof[skillID] = { n = name, r = rank, mx = max rank, h = { { rank, tp, epoch }, ... },  first rank seen, then one
 --                   entry each time the rank crosses a multiple of 5 (and at the cap)
+--                   c = { r = rank, at = epoch when gold tracking started, tr = training, rc = recipes,
+--                         sp = supplies bought from vendors (copper) } }
+--   profShared    copper of vendor supplies that fit more than one of the character's professions
 --   craft         ms with a profession window open
 --   pvp = { hon, rp, hk = last seen honor / rank points / lifetime HKs; gh, grp, ghk = gained;
 --           ah = { [act] = honor }, ahk = { [act] = HKs }, rank = { v, r, lo, hi } (faction "PvP rank points") }
@@ -61,6 +64,8 @@ local run, lastRun               -- current instance run, and the one just left 
 local encStart = {}
 local queuedAt, queueWait = {}, nil
 local craftFrom
+local buys = {}                  -- profession purchases waiting for the money change that confirms them
+local hooked
 local openSrc, closedAt = {}, {}
 local lootOpen, lootAt, questAt = false, nil, nil
 
@@ -283,6 +288,7 @@ function D.ScanProf(silent)
                 h[1] = { rank, db.tp or 0, Now() }
             end
             p.r = rank
+            if not p.c then p.c = { r = rank, at = Now() } end
         end
     end
 end
@@ -300,6 +306,114 @@ function D.OnCraftClose()
         Add(db, "craft", floor((GetTime() - craftFrom) * 1000 + 0.5))
         craftFrom = nil
     end
+end
+
+-- Gold spent on professions: training, recipes and supplies bought from vendors.
+-- The purchase hooks note what was bought and its price; the money change that follows confirms it,
+-- so a purchase the game refused (bags full, too little money) is never counted.
+-- recipe item subclass (item class 9) -> skill line
+D.RECIPE_SKILL = { [1] = 165, [2] = 197, [3] = 202, [4] = 164, [5] = 185, [6] = 171, [7] = 129, [8] = 333, [9] = 356 }
+-- vendor-sold reagents and tools -> the professions that use them (from the 1.60.1 recipe data).
+-- Drinks that are also cooking reagents (water, milk) are left out: most are bought to drink.
+local TL, TAI, LW, BS, ENG, ALC, ENC, COOK, MIN, SKN, FISH = { 197, 165 }, 197, 165, 164, 202, 171, 333, 185, 186, 393, 356
+D.SUPPLY_SKILL = {
+    [2320] = TL, [2321] = TL, [4291] = TL, [8343] = TL, [14341] = TL,                 -- thread
+    [2324] = TL, [2325] = TL, [4340] = TL, [6260] = TL, [6261] = TL,                  -- bleach, dyes
+    [2604] = TAI, [4341] = TAI, [4342] = TAI, [10290] = TAI, [2605] = { TAI, LW, BS },
+    [4289] = LW, [7005] = SKN,                                                        -- salt, skinning knife
+    [2880] = { BS, ENG }, [3466] = BS, [5956] = BS, [3857] = MIN, [2901] = MIN,        -- flux, hammer, coal, pick
+    [4399] = ENG, [4400] = ENG, [10647] = ENG, [10648] = ENG, [6219] = ENG,           -- stocks, ink, parchment, spanner
+    [3371] = ALC, [3372] = ALC, [8925] = ALC, [18256] = { ALC, ENC },                 -- vials
+    [6217] = ENC, [11291] = ENC, [4470] = ENC,                                        -- copper rod, star wood, simple wood
+    [2678] = COOK, [2692] = COOK, [3713] = COOK,                                      -- spices
+    [6256] = FISH, [6365] = FISH, [6529] = FISH, [6530] = FISH, [6532] = FISH,        -- poles, lures
+}
+local BUY_WAIT = 3
+
+local function Known(id)
+    local p = db.prof[id]
+    return p and p.r and p.r > 0
+end
+
+-- skill line of a vendor item for one of the character's professions, "shared" when it fits several
+local function SupplySkill(itemID)
+    local r = U.SafeMulti(C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant, itemID)
+    local class, sub = r and Num(r[6]), r and Num(r[7])
+    if class == 9 then
+        local id = sub and D.RECIPE_SKILL[sub]
+        return id and Known(id) and id or nil, "rc"
+    end
+    local s = D.SUPPLY_SKILL[itemID]
+    if type(s) == "number" then return Known(s) and s or nil, "sp" end
+    if not s then return nil end
+    local hit
+    for _, id in ipairs(s) do
+        if Known(id) then
+            if hit then return "shared", "sp" end
+            hit = id
+        end
+    end
+    return hit, "sp"
+end
+
+local function Note(skill, kind, cost)
+    cost = Num(cost)
+    if skill and cost and cost > 0 then
+        if #buys >= 20 then buys = {} end      -- refused purchases are only cleared by a money change
+        buys[#buys + 1] = { skill = skill, kind = kind, cost = floor(cost + 0.5), at = GetTime() }
+    end
+end
+
+function D.OnBuyTrainerService(index)
+    if not db then return end
+    local line = Safe(GetTrainerServiceSkillLine, index)
+    if type(line) ~= "string" or U.IsSecret(line) then return end
+    for id, p in pairs(db.prof) do
+        if p.n == line and Known(id) then
+            Note(id, "tr", Safe(GetTrainerServiceCost, index))
+            return
+        end
+    end
+end
+
+function D.OnBuyMerchantItem(index, quantity)
+    if not db then return end
+    local itemID = Num(Safe(GetMerchantItemID, index))
+    if not itemID then return end
+    local skill, kind = SupplySkill(itemID)
+    if not skill then return end
+    local price, stack
+    local info = Safe(C_MerchantFrame and C_MerchantFrame.GetItemInfo, index)
+    if type(info) == "table" then
+        price, stack = Num(info.price), Num(info.stackCount)
+    else
+        local r = U.SafeMulti(GetMerchantItemInfo, index)
+        price, stack = r and Num(r[3]), r and Num(r[4])
+    end
+    if not price then return end
+    stack = (stack and stack > 0) and stack or 1
+    quantity = Num(quantity)
+    Note(skill, kind, quantity and price * quantity / stack or price)
+end
+
+-- money went down by spent: count the noted purchases it covers, oldest first
+local function ConfirmBuys(spent)
+    local now, keep = GetTime(), {}
+    for _, b in ipairs(buys) do
+        local fresh = now - b.at <= BUY_WAIT     -- an older one was refused by the game
+        if fresh and b.cost <= spent + 1 then
+            spent = spent - b.cost
+            if b.skill == "shared" then
+                db.profShared = (db.profShared or 0) + b.cost
+            else
+                local c = Sub(db.prof[b.skill], "c")
+                Add(c, b.kind, b.cost)
+            end
+        elseif fresh then
+            keep[#keep + 1] = b
+        end
+    end
+    buys = keep
 end
 
 ---------------------------------------------------------------------------
@@ -502,6 +616,7 @@ function D.ProcessMoney()
     else
         Add(Sub(g, "o"), src, -delta)
         if day then Add(Sub(day, "go"), src, -delta) end
+        if #buys > 0 then ConfirmBuys(-delta) end
     end
 end
 
@@ -542,7 +657,19 @@ function D.Init(database)
         db.tp = tp
     end
     run, lastRun = nil, nil
+    buys = {}
     D.PackAll()
+    if not hooked then
+        hooked = true
+        for name, fn in pairs({ BuyTrainerService = D.OnBuyTrainerService, BuyMerchantItem = D.OnBuyMerchantItem }) do
+            if type(_G[name]) == "function" then
+                hooksecurefunc(name, function(...)
+                    local ok, err = pcall(fn, ...)
+                    if not ok then Report(err) end
+                end)
+            end
+        end
+    end
     -- baselines: whatever changed while the addon was not running is not a gain
     db.gold.m = SafeNum(GetMoney) or db.gold.m
     local function Baseline()
@@ -570,8 +697,9 @@ end
 function D.Reset()
     if not db then return end
     for _, k in ipairs({ "act", "day", "wk", "rep", "prof", "pvp", "runs", "enc", "gold" }) do wipe(db[k]) end
-    db.tp, db.craft = 0, nil
+    db.tp, db.craft, db.profShared = 0, nil, nil
     run, lastRun = nil, nil
+    buys = {}
     db.gold.m = SafeNum(GetMoney)
     D.ScanRep(true); D.ScanProf(true); D.ScanPvP(true)
     D.CheckInstance()

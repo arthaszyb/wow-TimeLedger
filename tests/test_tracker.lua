@@ -403,6 +403,61 @@ T.test("professions: skill-ups on the played-time clock, crafting window time", 
     NoErrors()
 end)
 
+T.test("professions: gold for training, recipes and vendor supplies, confirmed by the money change", function()
+    Fresh({ level = 30, money = 100000, skills = {
+        { skillID = 197, name = "Tailoring", rank = 100, maxRank = 150, skillLineCategoryID = 11 },
+        { skillID = 165, name = "Leatherworking", rank = 60, maxRank = 75, skillLineCategoryID = 11 },
+        { skillID = 171, name = "Alchemy", rank = 80, maxRank = 150, skillLineCategoryID = 11 },
+    },
+        trainer = { { line = "Tailoring", cost = 500 }, { line = "Warrior", cost = 900 } },
+        merchant = {
+            { id = 6271, price = 400 },                 -- Pattern: Red Linen Vest (recipe, tailoring)
+            { id = 3371, price = 20, stack = 5 },       -- Empty Vial, sold 5 for 20
+            { id = 2321, price = 100 },                 -- Fine Thread: tailoring and leatherworking
+            { id = 6325, price = 300 },                 -- Recipe: Brilliant Smallfish (cooking: not learned)
+            { id = 159, price = 25 },                   -- water: not a profession purchase
+        },
+        items = { [6271] = { 9, 2 }, [3371] = { 7, 11 }, [2321] = { 7, 5 }, [6325] = { 9, 5 }, [159] = { 0, 5 } },
+    })
+    WOW.advance(5)
+    local prof = TimeLedgerDB.prof
+    T.eq(prof[197].c.r, 100, "gold tracking starts at the current rank")
+    T.ok(prof[197].c.at, "and remembers when")
+    local function Settle() WOW.fire("PLAYER_MONEY"); WOW.advance(1) end
+    WOW.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 7)
+    BuyTrainerService(1); Settle()
+    BuyTrainerService(2); Settle()                      -- class training: not a profession
+    WOW.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 7)
+    WOW.advance(5)
+    WOW.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 5)
+    BuyMerchantItem(1); Settle()
+    BuyMerchantItem(2, 10); Settle()                    -- 10 vials = 40
+    BuyMerchantItem(3); BuyMerchantItem(5); Settle()    -- two purchases in one money change
+    BuyMerchantItem(4); Settle()
+    S.buyFails = true
+    BuyMerchantItem(1); Settle()                        -- refused by the game: nothing is spent
+    WOW.advance(5)
+    S.buyFails = false
+    S.money = S.money - 2000; Settle()                  -- a repair later is not the refused recipe
+    WOW.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5)
+    T.eq(prof[197].c.tr, 500, "tailoring training")
+    T.eq(prof[197].c.rc, 400, "tailoring pattern")
+    T.eq(prof[171].c.sp, 40, "vials for alchemy")
+    T.eq(TimeLedgerDB.profShared, 100, "thread fits tailoring and leatherworking")
+    T.eq(prof[165].c.sp, nil)
+    T.eq(prof[185], nil, "an unlearned profession gets nothing")
+    T.eq(TimeLedgerDB.gold.o.trainer, 1400, "the gold page still has all training")
+    -- analysis: totals and gold per skill point since tracking started
+    S.skills[1].rank = 110
+    WOW.fire("SKILL_LINES_CHANGED"); WOW.advance(3)
+    local res = WOW.ns.AD.Professions(Ctx())
+    local tai
+    for _, e in ipairs(res.list) do if e.id == 197 then tai = e end end
+    T.eq(tai.gold.total, 900); T.eq(tai.gold.perPt, 90, "900 copper over 10 points")
+    T.eq(res.shared, 100)
+    NoErrors()
+end)
+
 T.test("battlegrounds: queue wait, honor, kills, result; spending honor is no loss", function()
     Fresh({ level = 60, maxLevel = 60, currencies = { [1792] = 1000, [3468] = 500 }, lifetimeHK = 10,
         battlefields = { { status = "queued" } } })

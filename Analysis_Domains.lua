@@ -222,7 +222,7 @@ end
 function AD.Professions(ctx)
     local w = AD.Window(ctx, AD.WINDOW)
     local recent = SumWindow(w, "sk")
-    local out = {}
+    local out, since = {}, nil
     for id, p in pairs(ctx.db.prof or {}) do
         if p.r then
             local e = { id = id, name = p.n, r = p.r, mx = p.mx, recent = recent[id] or 0, legacy = AD.PROF_LEGACY[id] or nil }
@@ -253,6 +253,16 @@ function AD.Professions(ctx)
                     end
                 end
             end
+            -- gold since tracking started: training, recipes, vendor supplies, and per skill point gained
+            local c = p.c
+            if c then
+                local g = { tr = c.tr or 0, rc = c.rc or 0, sp = c.sp or 0, at = c.at }
+                g.total = g.tr + g.rc + g.sp
+                local pts = p.r - (c.r or p.r)
+                if pts > 0 and g.total > 0 then g.perPt = g.total / pts end
+                e.gold = g
+                if c.at and (not since or c.at < since) then since = c.at end
+            end
             out[#out + 1] = e
         end
     end
@@ -261,7 +271,7 @@ function AD.Professions(ctx)
         if a.r ~= b.r then return a.r > b.r end
         return (a.name or "") < (b.name or "")
     end)
-    return { list = out, craft = ctx.db.craft or 0, window = w }
+    return { list = out, craft = ctx.db.craft or 0, window = w, shared = ctx.db.profShared or 0, goldSince = since }
 end
 
 ---------------------------------------------------------------------------

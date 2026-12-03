@@ -13,6 +13,8 @@ globals = {
 
 -- WoW API used by the addon
 read_globals = {
+    "hooksecurefunc", "C_Item", "C_MerchantFrame", "GetItemInfoInstant", "GetMerchantItemID", "GetMerchantItemInfo",
+    "GetTrainerServiceCost", "GetTrainerServiceSkillLine",
     "CreateFrame", "UIParent", "GameTooltip", "UISpecialFrames", "C_Timer", "C_Map", "C_GameRules",
     "GetLocale", "GetTime", "GetMaxPlayerLevel", "GetXPExhaustion", "GetRealmName", "GetNormalizedRealmName",
     "UnitLevel", "UnitXP", "UnitXPMax", "UnitName", "UnitClass", "UnitRace", "UnitIsDeadOrGhost", "UnitIsAFK",

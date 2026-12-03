@@ -124,6 +124,10 @@ return function(db, o)
     -------------------------------------------------------------------
     -- professions, with a history of skill-ups on the played-time clock
     -------------------------------------------------------------------
+    local GOLD_PROF = {   -- copper at max level: training, recipes, supplies
+        [164] = { 234000, 180000, 97500 }, [186] = { 155500, 0, 21000 }, [129] = { 60000, 10000, 0 },
+        [185] = { 45000, 32000, 18500 }, [356] = { 40000, 10000, 34000 },
+    }
     local skills = endgame and { [164] = { 300, 300 }, [186] = { 300, 300 }, [129] = { 300, 300 }, [185] = { 262, 300 }, [356] = { 205, 300 } }
         or { [164] = { 182, 225 }, [186] = { 171, 225 }, [129] = { 150, 225 }, [185] = { 96, 150 } }
     for _, p in ipairs(PROFS) do
@@ -141,6 +145,12 @@ return function(db, o)
                 h[#h + 1] = { rk, math.floor(tp * (t0 + span * frac)), epoch - math.floor((1 - frac) * 45 * DAY) }
             end
             db.prof[p[1]] = { n = name(p), r = rank, mx = mx, h = h }
+            -- gold since the addon was installed (rank 1 here): training, recipes, vendor supplies
+            local gp = GOLD_PROF[p[1]]
+            if gp then
+                local f = endgame and 1 or 0.35
+                db.prof[p[1]].c = { r = start, at = h[1][3], tr = math.floor(gp[1] * f), rc = math.floor(gp[2] * f), sp = math.floor(gp[3] * f) }
+            end
             if rank < mx then
                 for _, x in ipairs(days) do
                     if (epoch - x.ep) < 14 * DAY and g.rnd() < 0.6 then add(sub(x.d, "sk"), p[1], ri(1, 4)) end

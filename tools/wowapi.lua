@@ -38,6 +38,10 @@
 --   battlefieldWinner (0 Horde / 1 Alliance), factionGroup ("Alliance" default)   GetBattlefieldWinner / UnitFactionGroup
 --   instance = { name, id, difficulty }                GetInstanceInfo() while inInstance (type from instanceType)
 --   money (copper), weeklyReset (seconds)              GetMoney / C_DateAndTime.GetSecondsUntilWeeklyReset (nil: unknown)
+--   merchant = { { id, price, stack }, ... }           C_MerchantFrame.GetItemInfo(i) / GetMerchantItemID(i); BuyMerchantItem
+--                                                      takes the money (no event: fire PLAYER_MONEY) unless buyFails
+--   trainer = { { line = skill line name, cost }, ... }  GetTrainerServiceSkillLine / GetTrainerServiceCost; BuyTrainerService
+--   items = { [itemID] = { classID, subClassID } }     C_Item.GetItemInfoInstant (returns 7 values like the game)
 --   FACTION_STANDING_LABEL1..8 are English, or Chinese when the locale is zhCN when the library loads.
 --   WOW.calls[key] counts calls of every API wrapped with a secret key (resource checks in tests).
 --   secret = { UnitIsAFK = true, ["C_Map.GetBestMapForUnit"] = true }
@@ -652,6 +656,38 @@ GetInstanceInfo = function()
     return i.name, WOW_STATE.instanceType or "party", i.difficulty or 1, "", 5, 0, false, i.id
 end
 GetMoney = api("GetMoney", 1, function() return WOW_STATE.money end)
+local function merchantItem(i) return (WOW_STATE.merchant or {})[i] end
+local function trainerService(i) return (WOW_STATE.trainer or {})[i] end
+local function pay(cost)
+    if WOW_STATE.buyFails or not cost or (WOW_STATE.money or 0) < cost then return end
+    WOW_STATE.money = WOW_STATE.money - cost
+end
+C_MerchantFrame = {
+    GetItemInfo = api("C_MerchantFrame.GetItemInfo", 1, function(i)
+        local m = merchantItem(i)
+        if m then return { name = "item" .. m.id, price = m.price, stackCount = m.stack or 1, numAvailable = -1, isPurchasable = true } end
+    end),
+}
+GetMerchantItemID = api("GetMerchantItemID", 1, function(i) local m = merchantItem(i); return m and m.id end)
+function BuyMerchantItem(i, quantity)
+    local m = merchantItem(i)
+    if not m then return end
+    local stack = m.stack or 1
+    pay(math.floor(m.price * (quantity or stack) / stack + 0.5))
+end
+GetTrainerServiceSkillLine = api("GetTrainerServiceSkillLine", 1, function(i) local t = trainerService(i); return t and t.line end)
+GetTrainerServiceCost = api("GetTrainerServiceCost", 1, function(i) local t = trainerService(i); return t and t.cost end)
+function BuyTrainerService(i)
+    local t = trainerService(i)
+    if t then pay(t.cost) end
+end
+C_Item = {
+    GetItemInfoInstant = function(id)
+        local it = (WOW_STATE.items or {})[id]
+        if not it then return nil end
+        return id, "", "", "", 0, it[1], it[2]
+    end,
+}
 do
     local en = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
     local zh = { "仇恨", "敌对", "冷淡", "中立", "友善", "尊敬", "崇敬", "崇拜" }

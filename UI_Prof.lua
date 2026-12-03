@@ -1,12 +1,14 @@
 -- Professions: skill, recent skill-ups per hour played, played time to the next step
--- (75 / 150 / 225 / 300) and to the cap, and what each step actually cost.
+-- (75 / 150 / 225 / 300) and to the cap, what each step actually cost in played time,
+-- and the gold spent on training, recipes and vendor supplies.
 local _, ns = ...
 local U, UI, L = ns.U, ns.UI, ns.L
 local max = math.max
 local format = string.format
 
-local V = { costs = {} }
-local COST_LINES = 6
+local V = {}
+
+local function Money(c) return U.FmtMoney(c, L) end
 
 local COLS = {
     { key = "name", x = 4, w = 170, j = "LEFT", label = L.pCol_name },
@@ -16,6 +18,14 @@ local COLS = {
     { key = "rate", x = 444, w = 64, j = "RIGHT", label = L.pCol_rate },
     { key = "step", x = 512, w = 80, j = "RIGHT", label = L.pCol_step },
     { key = "max", x = 596, w = 78, j = "RIGHT", label = L.pCol_max },
+}
+
+local COST_COLS = {
+    { key = "name", x = 4, w = 110, j = "LEFT", label = L.pCol_name },
+    { key = "steps", x = 116, w = 338, j = "LEFT", label = L.pCol_steps },
+    { key = "tr", x = 458, w = 70, j = "RIGHT", label = L.pCol_tr },
+    { key = "rc", x = 532, w = 70, j = "RIGHT", label = L.pCol_rc },
+    { key = "sp", x = 606, w = 68, j = "RIGHT", label = L.pCol_sp },
 }
 
 local function Rate(v)
@@ -35,7 +45,17 @@ local function Tip(row)
     for _, c in ipairs(e.costs) do
         GameTooltip:AddDoubleLine(c.from .. " - " .. c.to, U.FmtLong(c.ms), 0.8, 0.8, 0.8, 1, 1, 1)
     end
+    local g = e.gold
+    if g and g.total > 0 then
+        GameTooltip:AddDoubleLine(L.pGoldTotal, Money(g.total), 1, 1, 1, 1, 1, 1)
+        if g.perPt then GameTooltip:AddDoubleLine(L.pGoldPerPt, Money(g.perPt), 1, 1, 1, 1, 1, 1) end
+        if g.at then GameTooltip:AddLine(format(L.pGoldSince, UI.Date(g.at)), 0.7, 0.7, 0.7) end
+    end
     GameTooltip:Show()
+end
+
+local function GoldCell(fs, c)
+    fs:SetText(c > 0 and Money(c) or "-")
 end
 
 local function Build(page)
@@ -46,17 +66,11 @@ local function Build(page)
     V.empty:SetText(L.pNone)
 
     V.costHead = UI.Heading(page, 16, -222, L.pCosts)
-    for i = 1, COST_LINES do
-        local y = -244 - (i - 1) * 18
-        local name = UI.Text(page, "GameFontHighlightSmall", "LEFT", 170)
-        name:SetPoint("TOPLEFT", 16, y)
-        local steps = UI.Text(page, "GameFontHighlightSmall", "LEFT", 490)
-        steps:SetPoint("TOPLEFT", 190, y)
-        V.costs[i] = { name = name, steps = steps }
-    end
-    V.noCosts = UI.Muted(page, 16, -244, 660, true)
+    V.costs = UI.Table(page, { top = -260, rows = 6, cols = COST_COLS, onEnter = Tip })
+    V.noCosts = UI.Muted(page, 16, -248, 660, true)
     V.noCosts:SetText(L.pNoCosts)
-    V.craft = UI.Muted(page, 16, -364, 660)
+    V.note = UI.Muted(page, 16, -386, 660, true)
+    V.craft = UI.Muted(page, 16, -420, 660)
 end
 
 local function Refresh()
@@ -88,28 +102,33 @@ local function Refresh()
     V.empty:SetShown(#res.list == 0)
     V.table:SetShown(#res.list > 0)
 
-    -- step costs, one line per profession that has any
-    local n = 0
+    -- played time per step and gold, one row per profession that has either
+    local rows = {}
     for _, e in ipairs(res.list) do
-        if #e.costs > 0 and n < COST_LINES then
-            n = n + 1
-            local parts = {}
-            for _, c in ipairs(e.costs) do parts[#parts + 1] = format("%d-%d  %s", c.from, c.to, U.FmtLong(c.ms)) end
-            V.costs[n].name:SetText(e.name or tostring(e.id))
-            V.costs[n].steps:SetText(table.concat(parts, "    "))
-        end
+        if #e.costs > 0 or (e.gold and e.gold.total > 0) then rows[#rows + 1] = e end
     end
-    for i = 1, COST_LINES do
-        V.costs[i].name:SetShown(i <= n)
-        V.costs[i].steps:SetShown(i <= n)
-    end
-    V.costHead:SetShown(#res.list > 0)
-    V.noCosts:SetShown(#res.list > 0 and n == 0)
+    V.costs:Fill(rows, function(r, e)
+        local c = r.cells
+        c.name:SetText(e.name or tostring(e.id))
+        local parts = {}
+        for _, x in ipairs(e.costs) do parts[#parts + 1] = format("%d-%d %s", x.from, x.to, U.FmtLong(x.ms)) end
+        c.steps:SetText(#parts > 0 and table.concat(parts, "   ") or "-")
+        local g = e.gold or { tr = 0, rc = 0, sp = 0 }
+        GoldCell(c.tr, g.tr); GoldCell(c.rc, g.rc); GoldCell(c.sp, g.sp)
+    end)
+    local any = #res.list > 0
+    V.costHead:SetShown(any)
+    V.costs:SetShown(any and #rows > 0)
+    V.noCosts:SetShown(any and #rows == 0)
+    local note = res.goldSince and format(L.pGoldNote, UI.Date(res.goldSince)) or ""
+    if res.shared > 0 then note = format(L.pShared, Money(res.shared)) .. " " .. note end
+    V.note:SetText(any and note or "")
+    V.note:SetPoint("TOPLEFT", 16, -270 - max(#rows, 1) * UI.ROW_H)
     V.craft:SetText(res.craft > 0 and format(L.pCraft, U.FmtLong(res.craft)) or "")
-    V.craft:SetPoint("TOPLEFT", 16, -252 - max(n, 2) * 18)
+    V.craft:SetPoint("TOPLEFT", 16, -304 - max(#rows, 1) * UI.ROW_H)
 end
 
 UI.AddTab({
     key = "prof", topic = "prof", label = L.topicProf, Build = Build, Refresh = Refresh,
-    OnWheel = function(_, delta) V.table:Wheel(delta) end,
+    OnWheel = function(_, delta) V.table:Wheel(delta); V.costs:Wheel(delta) end,
 })

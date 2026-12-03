@@ -38,7 +38,7 @@ Estimates in these topics use the last 14 days: what you gained divided by the t
 
 **Honor** - PvP rank with the played time to the next rank and to the next rank that gives a legacy point (3, 7, 10, 13, 14), honor and rank points per hour, honorable kills, and per battleground: games, win rate, typical length and queue, honor per hour and kills per game. The last games are listed with their result.
 
-**Professions** - skill, recent skill-ups per hour played, the played time to the next step (75 / 150 / 225 / 300) and to the cap, how much played time each step actually took, and how long profession windows were open. Professions whose 150 / 225 / 300 give a legacy point are marked.
+**Professions** - skill, recent skill-ups per hour played, the played time to the next step (75 / 150 / 225 / 300) and to the cap, how much played time each step actually took, the gold spent on training, recipes and supplies bought from vendors (with gold per skill point), and how long profession windows were open. Professions whose 150 / 225 / 300 give a legacy point are marked.
 
 **Endgame**
 - *This week*: at max level, the week's time per activity (open world, cities and inns, dungeons, raids, battlegrounds) with what it was made of, the last 8 weeks side by side, and the time inside dungeons and raids split into boss fights, trash, travel, waiting and corpse runs. Weeks follow the game's weekly reset.
@@ -83,7 +83,7 @@ Only combat is split by where it happens; travel, idle and the other categories 
 - The estimate of the time to max level extrapolates your recent levels. It is played time, and it gets better the more levels you complete.
 - Records are saved on logout or `/reload`; if the game crashes, that session's records are lost.
 - Data is kept per character; a compact summary of each character is shared across your account for the Alts tab.
-- **Reputation, honor, professions, instances and gold are recorded from the release that added these topics on**; what you already had at that point is the starting point, not a gain. Gold is filed under the window that was open when it changed: repairs count as vendors, auction sales arrive by mail.
+- **Reputation, honor, professions, instances and gold are recorded from the release that added these topics on**; what you already had at that point is the starting point, not a gain. Gold is filed under the window that was open when it changed: repairs count as vendors, auction sales arrive by mail. Profession gold covers training, recipes and supplies bought from vendors; gathered materials and auction house trades are not included.
 - A reputation under a collapsed header in the reputation panel is picked up once you expand it (or watch it); gains before that are not recorded.
 - **Resource use**: everything is driven by game events. Bursts of events (reputation, skills, currencies, gold) trigger at most one short scan every 2 seconds, and nothing reads the combat log, bags, loot messages or the auction house. Nothing you have recorded is ever deleted automatically: finished days, weeks and instance runs are packed into one compact line each, so a heavy year of play at max level (every day, about 1,100 dungeons, raids and battlegrounds) adds about 0.5 MB to the character's saved file, a typical year 0.1-0.2 MB.
 
