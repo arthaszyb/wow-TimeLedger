@@ -4,7 +4,7 @@
 ## Notes: See where your time goes: every level of the leveling journey (combat, dungeons, travel, flights, idle, AFK, deaths) with charts, pace, ETA, zones, habits and alts; plus reputation, honor and PvP rank, professions, endgame dungeons, raids and battlegrounds, and gold. Type /tl
 ## Notes-zhCN: 看看时间都花在了哪里：升级旅程的每一级（野外打怪、副本、跑路、飞行、静止、暂离、死亡），附图表、节奏与预计满级时间、区域、习惯和角色对比；以及声望、荣誉与军衔、专业、满级后的副本团本战场和金币。输入 /tl 打开
 ## Author: Ian Charis
-## Version: 1.63.0
+## Version: 2.0.0
 ## Category: Miscellaneous
 ## X-Curse-Project-ID: 1834755
 ## SavedVariables: TimeLedgerAccountDB
