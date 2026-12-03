@@ -31,7 +31,6 @@ T.DB_VERSION = 4
 T.DEFAULT_INTERVAL = 60
 T.MIN_INTERVAL, T.MAX_INTERVAL = 1, 600
 local SESSION_GAP = 300      -- a login within 5 minutes of the last activity continues the session (/reload, disconnects)
-local MAX_SESSIONS = 500
 
 local db, adb
 local interval = T.DEFAULT_INTERVAL
@@ -368,7 +367,6 @@ local function StartSession()
     end
     session = { s = now, e = now, t = 0, xp = 0, l0 = lv, l1 = lv }
     db.sess[#db.sess + 1] = session
-    while #db.sess > MAX_SESSIONS do table.remove(db.sess, 1) end
 end
 
 ---------------------------------------------------------------------------

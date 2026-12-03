@@ -85,9 +85,11 @@ Only combat is split by where it happens; travel, idle and the other categories 
 - Data is kept per character; a compact summary of each character is shared across your account for the Alts tab.
 - **Reputation, honor, professions, instances and gold are recorded from the release that added these topics on**; what you already had at that point is the starting point, not a gain. Gold is filed under the window that was open when it changed: repairs count as vendors, auction sales arrive by mail.
 - A reputation under a collapsed header in the reputation panel is picked up once you expand it (or watch it); gains before that are not recorded.
-- **Resource use**: everything is driven by game events. Bursts of events (reputation, skills, currencies, gold) trigger at most one short scan every 2 seconds, and nothing reads the combat log, bags, loot messages or the auction house. A heavy year of play at max level adds about 0.35 MB to the character's saved file (the leveling records of 60 levels are about 0.1 MB); older day records and runs are dropped automatically (120 days, 52 weeks, 300 runs).
+- **Resource use**: everything is driven by game events. Bursts of events (reputation, skills, currencies, gold) trigger at most one short scan every 2 seconds, and nothing reads the combat log, bags, loot messages or the auction house. Nothing you have recorded is ever deleted automatically: finished days, weeks and instance runs are packed into one compact line each, so a heavy year of play at max level (every day, about 1,100 dungeons, raids and battlegrounds) adds about 0.5 MB to the character's saved file, a typical year 0.1-0.2 MB.
 
 ## Preview
+
+**Leveling**
 
 | Overview | Charts |
 | --- | --- |
@@ -97,7 +99,17 @@ Only combat is split by where it happens; travel, idle and the other categories 
 | **Alts** | |
 | ![Alts](docs/screenshots/alts.jpg) | |
 
-The previews are rendered from the addon's own code with demo data (see `tools/preview`); fonts differ slightly from the game.
+**Beside and after leveling**
+
+| Reputation | Honor |
+| --- | --- |
+| ![Reputation](docs/screenshots/rep.jpg) | ![Honor](docs/screenshots/honor.jpg) |
+| **Professions** | **Gold** |
+| ![Professions](docs/screenshots/prof.jpg) | ![Gold](docs/screenshots/gold.jpg) |
+| **Endgame: week** | **Endgame: instances** |
+| ![Endgame week](docs/screenshots/week.jpg) | ![Endgame instances](docs/screenshots/instances.jpg) |
+
+The previews are rendered from the addon's own code with demo data (`tools/preview/screenshots.sh` regenerates them); fonts differ slightly from the game.
 
 ## Development
 

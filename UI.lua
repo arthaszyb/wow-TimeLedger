@@ -418,6 +418,7 @@ function UI.Build()
             UI.Refresh()
         end
     end)
+    f:SetScript("OnHide", function() U.ClearUnpacked() end)
     f:SetScript("OnShow", function()
         ns.T.UpdateAccount()
         for _, def in ipairs(tabs) do if def.OnOpen then def.OnOpen(W.pages[def.key]) end end

@@ -478,4 +478,23 @@ T.test("instance split: boss fights out of combat time, the rest by state", func
     T.eq(inst.n, 1); T.eq(inst.list[1].kills, 1); T.eq(inst.list[1].wipes, 1); T.eq(inst.list[1].fastest, 40 * MIN)
 end)
 
+T.test("packed records round-trip exactly", function()
+    local function same(a, b)
+        if type(a) ~= type(b) then return false end
+        if type(a) ~= "table" then return a == b end
+        for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+        for k in pairs(b) do if a[k] == nil then return false end end
+        return true
+    end
+    local rec = { t = 7200000, a = { world = 5, party = 6 }, rep = { [72] = 250, [-3] = -1 }, n = 'Onyxia\'s "Lair"\\\n',
+        b = { { 612, 1, 30000 }, { 7, 0 } }, f = 0.1 + 0.2, big = 1764500000123, yes = true, no = false, e = {},
+        mixed = { 1, 2, k = 3 }, ["not an id"] = 1, zh = "熔火之心" }
+    local packed = U.Pack(rec)
+    T.ok(type(packed) == "string" and not packed:find("\n"), "one line")
+    T.ok(same(rec, U.Unpack(packed)), "identical after unpacking: " .. packed)
+    T.eq(U.Unpack("{a=1"), nil); T.eq(U.Unpack("nonsense"), nil); T.eq(U.Unpack(nil), nil)
+    T.ok(U.Unpacked(packed) == U.Unpacked(packed), "decoded once")
+    T.ok(U.Unpacked(rec) == rec, "tables pass through")
+end)
+
 T.done("analysis/locale tests:")

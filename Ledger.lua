@@ -5,10 +5,11 @@
 -- Bursty events (UPDATE_FACTION, SKILL_LINES_CHANGED, CURRENCY_DISPLAY_UPDATE, PLAYER_MONEY)
 -- only mark a scan as pending; each scan runs at most once per SCAN_DELAY seconds.
 --
--- Fields in TimeLedgerDB (data version 4, all created on first use):
+-- Fields in TimeLedgerDB (data version 4, all created on first use). day, wk and runs entries are
+-- tables while in use and packed strings (U.Pack) otherwise; read them through U.Unpacked.
 --   tp            cumulative recorded ms over all levels (the played-time clock of the profession history)
 --   act[act]      ms per activity, all time
---   day[YYYYMMDD] = { t = ms, a = { [act] = ms }, rep = { [factionID] = gain }, hon, rp, hk,      newest 120 kept
+--   day[YYYYMMDD] = { t = ms, a = { [act] = ms }, rep = { [factionID] = gain }, hon, rp, hk,
 --                     sk = { [skillID] = points }, gi = { [src] = copper }, go = { [src] = copper }, m = money }
 --   wk[weekStart] = { t = ms, a = { [act] = { [state] = ms } } }     only at max level; weekStart = epoch of the weekly reset
 --   rep[factionID] = { n = name, v = standing, r = reaction, lo, hi = thresholds of the reaction,
@@ -44,8 +45,8 @@ D.PROF_IDS = {
 }
 
 local SCAN_DELAY = 2
--- day buckets feed the "recent pace" (14 days); all-time totals live elsewhere, so 120 days is plenty
-local MAX_DAYS, MAX_WEEKS, MAX_RUNS, MAX_HIST = 120, 52, 300, 100
+-- Nothing is ever dropped: records that are complete (past days and weeks, finished runs) are
+-- packed into one line of text each (U.Pack) at login and logout, and unpacked when used again.
 local HIST_STEP = 5              -- profession history: one entry per 5 skill points is enough for step costs
 local RUN_GAP = 15 * 60          -- re-entering the same instance within this continues the run
 local MIN_RUN_MS = 60000         -- shorter visits without a boss fight are dropped
@@ -89,9 +90,19 @@ function D.DayKey(epoch)
     return d.year * 10000 + d.month * 100 + d.day
 end
 
+-- a record of t that may be packed, as a table that can be changed
+local function Open(t, k)
+    local v = t[k]
+    if type(v) == "string" then
+        v = U.Unpack(v) or {}
+        t[k] = v
+    end
+    return Sub(t, k)
+end
+
 local function Day()
     local k = D.DayKey()
-    return k and Sub(db.day, k) or nil
+    return k and Open(db.day, k) or nil
 end
 
 -- Start of the current reset week (epoch), from the game's weekly reset when it is known,
@@ -119,9 +130,14 @@ function D.Activity()
     return "world"
 end
 
-local function Prune(t, keep)
-    local keys = U.SortedKeys(t)
-    for i = 1, #keys - keep do t[keys[i]] = nil end
+-- pack every record that is still a table (the current ones are unpacked again when touched)
+function D.PackAll()
+    for _, t in ipairs({ db.day, db.wk }) do
+        for k, v in pairs(t) do if type(v) == "table" then t[k] = U.Pack(v) end end
+    end
+    for i, r in ipairs(db.runs) do
+        if type(r) == "table" and r ~= run then db.runs[i] = U.Pack(r) end
+    end
 end
 
 -- Called by the tracker for every recorded slice of time.
@@ -140,7 +156,7 @@ function D.OnTime(ms, combatMs, cst, st, lv)
     if lv and lv >= T.MaxLevel() then
         local wk = D.WeekKey()
         if wk then
-            local w = Sub(db.wk, wk)
+            local w = Open(db.wk, wk)
             Add(w, "t", ms)
             local wa = Sub(Sub(w, "a"), act)
             if combatMs > 0 then Add(wa, cst, combatMs) end
@@ -262,7 +278,6 @@ function D.ScanProf(silent)
                 local last = h[#h]
                 if not last or floor(rank / HIST_STEP) > floor(last[1] / HIST_STEP) or rank == p.mx then
                     h[#h + 1] = { rank, db.tp or 0, Now() }
-                    while #h > MAX_HIST do table.remove(h, 2) end   -- keep the first entry: where the history starts
                 end
             elseif #h == 0 then
                 h[1] = { rank, db.tp or 0, Now() }
@@ -407,14 +422,14 @@ function D.CheckInstance()
     if run and inst and inst.id == run.i then return end
     if run then CloseRun(now) end
     if not inst or not inst.id then return end
-    local last = lastRun or db.runs[#db.runs]
+    local last = lastRun
+    if not last and db.runs[#db.runs] then last = Open(db.runs, #db.runs) end
     if last and last.i == inst.id and last.e and now - last.e <= RUN_GAP then
         run = last
     else
         run = { i = inst.id, n = inst.name, k = inst.kind, df = inst.df, lv = T.CurLevel(), s = now, e = now, t = 0 }
         if inst.kind == "pvp" and queueWait then run.q = queueWait end
         db.runs[#db.runs + 1] = run
-        while #db.runs > MAX_RUNS do table.remove(db.runs, 1) end
     end
     if inst.kind == "pvp" then queueWait = nil end
     lastRun = nil
@@ -526,9 +541,8 @@ function D.Init(database)
         for lv, r in pairs(db.lv) do if lv > 0 then tp = tp + r.t end end
         db.tp = tp
     end
-    Prune(db.day, MAX_DAYS)
-    Prune(db.wk, MAX_WEEKS)
     run, lastRun = nil, nil
+    D.PackAll()
     -- baselines: whatever changed while the addon was not running is not a gain
     db.gold.m = SafeNum(GetMoney) or db.gold.m
     local function Baseline()
@@ -549,6 +563,8 @@ function D.OnLogout()
     if not db then return end
     D.OnCraftClose()
     if run then run.e = Now() end
+    run, lastRun = nil, nil
+    D.PackAll()
 end
 
 function D.Reset()

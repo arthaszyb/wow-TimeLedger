@@ -565,6 +565,63 @@ T.test("secret values in the domain APIs never break anything", function()
     NoErrors()
 end)
 
+T.test("history is never dropped: old records are packed, not pruned", function()
+    -- a long history from earlier versions: 600 days, 120 weeks, 900 runs, 800 sessions
+    local db = { ver = 4, lv = {}, maps = {}, heat = {}, sess = {}, day = {}, wk = {}, runs = {} }
+    local day0 = 1764500000 - 600 * 86400
+    for i = 0, 599 do db.day[tonumber(os.date("!%Y%m%d", day0 + i * 86400))] = { t = 3600000 + i, a = { world = 3600000 + i } } end
+    for i = 1, 120 do db.wk[1700000000 + i * 604800] = { t = i, a = { world = { combat = i } } } end
+    for i = 1, 900 do
+        db.runs[i] = { i = 36, n = "The Deadmines", k = "party", lv = 20, s = 1700000000 + i * 3600, e = 1700000000 + i * 3600 + 1800,
+            t = 1800000, st = { dungeon = 1000000, travel = 800000 }, d = i % 3, b = { { 1001, 1, 60000 } } }
+    end
+    for i = 1, 800 do db.sess[i] = { s = 1700000000 + i * 7200, e = 1700000000 + i * 7200 + 3600, t = 3600000, xp = 0, l0 = 20, l1 = 20 } end
+    Fresh({ level = 20 }, db)
+    local AD = WOW.ns.AD
+    local inst1 = AD.Instances(Ctx())
+    local c = 0
+    for _ in pairs(TimeLedgerDB.day) do c = c + 1 end
+    T.ok(c >= 600, "all days kept")
+    T.eq(#TimeLedgerDB.runs, 900, "all runs kept")
+    T.ok(#TimeLedgerDB.sess >= 800, "all sessions kept")
+    c = 0
+    for _ in pairs(TimeLedgerDB.wk) do c = c + 1 end
+    T.eq(c, 120, "all weeks kept")
+    T.eq(type(TimeLedgerDB.runs[1]), "string", "old runs are packed")
+    T.eq(type(TimeLedgerDB.day[tonumber(os.date("!%Y%m%d", day0))]), "string", "old days are packed")
+    T.eq(inst1.n, 900); T.eq(inst1.list[1].kills, 900); T.eq(inst1.list[1].d, 900)
+    -- play on, log out and in: everything still there, today's record reopened and packed again
+    S.moving = true
+    WOW.advance(70)
+    WOW.logout()
+    T.eq(type(TimeLedgerDB.day[WOW.ns.D.DayKey()]), "string", "packed on logout")
+    Fresh({ level = 20, moving = true }, TimeLedgerDB, TimeLedgerAccountDB)
+    WOW.advance(70)
+    T.eq(type(Today()), "table", "today's record is reopened")
+    T.near(Today().t, 120 * SEC, 62 * SEC, "and keeps counting")
+    T.eq(#TimeLedgerDB.runs, 900)
+    NoErrors()
+end)
+
+T.test("a run continues after logging out and back in inside the instance", function()
+    Fresh({ level = 20, inInstance = true, instanceType = "party", instance = { name = "The Deadmines", id = 36 } })
+    WOW.advance(300)
+    WOW.fire("ENCOUNTER_START", 1001, "Edwin VanCleef", 1, 5)
+    WOW.advance(30)
+    WOW.fire("ENCOUNTER_END", 1001, "Edwin VanCleef", 1, 5, 1)
+    WOW.logout()
+    T.eq(type(TimeLedgerDB.runs[1]), "string", "packed on logout")
+    Fresh({ level = 20, inInstance = true, instanceType = "party", instance = { name = "The Deadmines", id = 36 } },
+        TimeLedgerDB, TimeLedgerAccountDB)
+    WOW.advance(120)
+    T.eq(#TimeLedgerDB.runs, 1, "same run")
+    local r = TimeLedgerDB.runs[1]
+    T.eq(type(r), "table", "reopened")
+    T.near(r.t, 450 * SEC, 62 * SEC, "time before and after the relog")
+    T.eq(#r.b, 1, "boss fight kept")
+    NoErrors()
+end)
+
 T.test("reset clears the domain ledgers too", function()
     Fresh({ level = 30, money = 100, factions = { Faction(72, "Stormwind", 3500, 5, 3000, 9000) } })
     WOW.advance(5)

@@ -10,6 +10,7 @@ ns.AD = AD
 local max, min = math.max, math.min
 local sort = table.sort
 local HOUR = U.HOUR
+local Rec = U.Unpacked           -- day, week and run records may be packed
 
 AD.WINDOW = 14
 AD.MIN_RATE_MS = 30 * 60000      -- a rate needs this much play in the window
@@ -50,6 +51,7 @@ function AD.Window(ctx, n)
     for k, d in pairs(ctx.db.day or {}) do
         local age = todayN - U.DayNum(k)
         if age >= 0 and age < n then
+            d = Rec(d)
             days[#days + 1] = d
             t = t + (d.t or 0)
         end
@@ -177,7 +179,8 @@ function AD.Honor(ctx)
     local by, matches = {}, {}
     local bgT, bgHon = 0, 0
     for _, r in ipairs(db.runs or {}) do
-        if r.k == "pvp" and r.t >= AD.MIN_RUN_MS then
+        r = Rec(r)
+        if r.k == "pvp" and (r.t or 0) >= AD.MIN_RUN_MS then
             matches[#matches + 1] = r
             local e = by[r.i]
             if not e then
@@ -277,8 +280,8 @@ function AD.Weeks(ctx, n)
     local wk = ctx.db.wk or {}
     local keys = U.SortedKeys(wk)
     local out = {}
-    for i = max(1, #keys - n + 1), #keys do out[#out + 1] = WeekEntry(keys[i], wk[keys[i]]) end
-    local this = ctx.week and wk[ctx.week] and WeekEntry(ctx.week, wk[ctx.week]) or WeekEntry(ctx.week, nil)
+    for i = max(1, #keys - n + 1), #keys do out[#out + 1] = WeekEntry(keys[i], Rec(wk[keys[i]])) end
+    local this = WeekEntry(ctx.week, ctx.week and Rec(wk[ctx.week]))
     return { list = out, this = this }
 end
 
@@ -296,7 +299,8 @@ AD.Kills = Kills
 function AD.InstanceSplit(ctx, from, to)
     local s = { n = 0, t = 0, boss = 0, trash = 0, travel = 0, idle = 0, afk = 0, dead = 0, taxi = 0 }
     for _, r in ipairs(ctx.db.runs or {}) do
-        if r.k ~= "pvp" and r.s and r.s >= (from or 0) and r.s < (to or math.huge) and r.t >= AD.MIN_RUN_MS then
+        r = Rec(r)
+        if r.k ~= "pvp" and r.s and r.t and r.s >= (from or 0) and r.s < (to or math.huge) and r.t >= AD.MIN_RUN_MS then
             s.n, s.t = s.n + 1, s.t + r.t
             local boss = 0
             for _, b in ipairs(r.b or {}) do boss = boss + (b[3] or 0) end
@@ -314,7 +318,8 @@ end
 function AD.Instances(ctx)
     local by, recent = {}, {}
     for _, r in ipairs(ctx.db.runs or {}) do
-        if r.k ~= "pvp" and r.t >= AD.MIN_RUN_MS then
+        r = Rec(r)
+        if r.k ~= "pvp" and (r.t or 0) >= AD.MIN_RUN_MS then
             recent[#recent + 1] = r
             local e = by[r.i]
             if not e then
@@ -405,6 +410,7 @@ function AD.Gold(ctx)
         local todayN = U.DayNum(ctx.today)
         local byN = {}
         for k, d in pairs(db.day or {}) do byN[U.DayNum(k)] = d end
+        for n, d in pairs(byN) do if todayN - n < AD.WINDOW then byN[n] = Rec(d) end end
         for i = AD.WINDOW - 1, 0, -1 do
             local d = byN[todayN - i]
             res.daily[#res.daily + 1] = { age = i, net = d and (Sum(d.gi) - Sum(d.go)) or 0, has = d ~= nil }

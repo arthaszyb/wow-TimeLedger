@@ -9,6 +9,7 @@ Topics: the window now has a row of topics at the top. **Leveling** holds the ex
 - **Gold**: balance and net income, income and spending by source, looted gold per hour by activity and zone, and the net of each of the last 14 days.
 - New commands: `/tl rep`, `honor`, `prof`, `combat` (`week`, `inst`), `gold`.
 - Resource use: event driven; bursts of game events cause at most one short scan every 2 seconds. No combat log, bag, loot-message or auction house scanning.
+- Recorded history is never deleted: finished records are packed into compact lines instead. This also lifts the old limit of 500 sessions.
 
 ## 1.62.0
 - Combat is split into **World combat** (野外打怪) and **Dungeon** (副本): combat inside a dungeon, raid or battleground now has its own category and colour in the bars, charts, tooltips and legend, and counts as effective time. Levels recorded earlier keep all their combat under world combat.
