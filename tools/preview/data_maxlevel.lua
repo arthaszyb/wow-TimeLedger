@@ -1,5 +1,5 @@
--- Level 60 (max) character with full v3 history for levels 1-59 and no pre-install time;
--- the account DB only contains this character.
+-- Level 60 (max) character with full v3 history for levels 1-59 and no pre-install time, plus
+-- endgame data for the domain topics; the account DB only contains this character.
 local here = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") or "."
 local lib = dofile(here .. "/demo_lib.lua")
 local EPOCH = lib.EPOCH
@@ -13,6 +13,9 @@ local totalT, totalXp = 0, 0
 for _, rec in pairs(db.lv) do totalT = totalT + rec.t; totalXp = totalXp + (rec.xp or 0) end
 db.heat = g.heat(totalT, totalXp)
 db.sess = g.sessions(db, 60, EPOCH, 60, 50)
+
+-- endgame: reputation, rank, professions, dungeons, raids, battlegrounds, gold and weekly buckets
+dofile(here .. "/demo_domains.lua")(db, { seed = 6060, lib = lib, epoch = EPOCH, endgame = true })
 
 TimeLedgerDB = db
 TimeLedgerAccountDB = { ver = 1, chars = { [ident.name .. "-" .. ident.realm:gsub("[%s%-']", "")] = g.accountRow(db, 60, EPOCH) } }

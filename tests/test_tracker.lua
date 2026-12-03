@@ -292,12 +292,12 @@ T.test("data from 0.1 (v1) and 0.3 (v2) is upgraded and shown", function()
     local v1 = { lv = { [3] = { t = 600000, s = { combat = 200000, safe = 100000, load = 50000, prior = 150000, travel = 100000 }, m = { [1] = 600000 } } }, maps = {} }
     Fresh({ level = 4 }, v1)
     local r = Rec(3)
-    T.eq(TimeLedgerDB.ver, 3)
+    T.eq(TimeLedgerDB.ver, 4)
     T.eq(r.p, 150000); T.eq(r.t, 450000); T.eq(r.s.idle, 150000); T.eq(r.s.safe, nil); T.eq(r.s.prior, nil)
     local v2 = { ver = 2, baselined = true, preLv = 3, maps = { [1] = "Zone" }, interval = 30,
         lv = { [-1] = { t = 0, p = 500000, s = {}, m = {} }, [3] = { t = 600000, p = 1000, s = { combat = 600000 }, m = { [1] = 600000 } } } }
     Fresh({ level = 4 }, v2)
-    T.eq(TimeLedgerDB.ver, 3)
+    T.eq(TimeLedgerDB.ver, 4)
     for _, tab in ipairs({ "overview", "charts", "insights", "zones", "habits", "alts" }) do SlashCmdList.TIMELEDGER(tab) end
     WOW.advance(65)
     T.near(Rec(4).t, 60 * SEC, 31 * SEC, "interval 30 kept")
@@ -308,6 +308,7 @@ T.test("slash commands", function()
     Fresh({ level = 20, played = 50000, playedLevel = 100 })
     WOW.advance(5)
     for _, cmd in ipairs({ "", "", "overview", "charts", "chart", "insights", "zones", "habits", "alts",
+        "rep", "reputation", "honor", "pvp", "prof", "professions", "combat", "endgame", "week", "inst", "gold", "level",
         "help", "something", "interval", "interval 30", "interval 0", "interval 9999", "check", "reset", " RESET  CONFIRM " }) do
         SlashCmdList.TIMELEDGER(cmd)
         WOW.advance(2)
@@ -322,10 +323,266 @@ T.test("slash commands", function()
 end)
 
 ---------------------------------------------------------------------------
+-- domain ledgers (Ledger.lua)
+---------------------------------------------------------------------------
+local function Faction(id, name, v, r, lo, hi)
+    return { factionID = id, name = name, currentStanding = v, reaction = r, currentReactionThreshold = lo, nextReactionThreshold = hi }
+end
+local function Today() return TimeLedgerDB.day[WOW.ns.D.DayKey()] end
+local function Ctx()
+    local D = WOW.ns.D
+    return { db = TimeLedgerDB, now = S.epoch, today = D.DayKey(), week = D.WeekKey() }
+end
+
+T.test("reputation: the first scan is a baseline, gains go to zone, activity and day", function()
+    Fresh({ level = 30, mapID = 52, factions = {
+        { factionID = 1, name = "Alliance", isHeader = true },
+        Faction(72, "Stormwind", 3500, 5, 3000, 9000), Faction(730, "Stormpike Guard", 41000, 7, 21000, 42000),
+    }, hiddenFactions = { Faction(2800, "PvP rank points", 0, 4, 0, 3000) } })
+    WOW.advance(5)
+    local rep = TimeLedgerDB.rep
+    T.eq(rep[72].v, 3500, "baseline value")
+    T.eq(rep[72].g, nil, "no gain from the baseline")
+    T.eq(rep[1], nil, "headers without reputation are skipped")
+    S.factions[2].currentStanding = 3750
+    for _ = 1, 20 do WOW.fire("UPDATE_FACTION") end     -- a burst of events is one scan
+    WOW.fire("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Stormwind increased by 250.")
+    WOW.advance(3)
+    T.eq(rep[72].g, 250)
+    T.eq(rep[72].m[52], 250, "by zone")
+    T.eq(rep[72].a.world, 250, "by activity")
+    T.eq(Today().rep[72], 250, "by day")
+    -- a jump that cannot be a gain only moves the baseline
+    S.factions[2].currentStanding = 21000
+    WOW.fire("UPDATE_FACTION"); WOW.advance(3)
+    T.eq(rep[72].g, 250, "glitch not credited")
+    T.eq(rep[72].v, 21000)
+    -- a faction that shows up later (header expanded) starts with a baseline
+    S.factions[4] = Faction(529, "Argent Dawn", 9500, 6, 9000, 21000)
+    WOW.fire("UPDATE_FACTION"); WOW.advance(3)
+    T.eq(rep[529].v, 9500); T.eq(rep[529].g, nil)
+    WOW.advance(30 * 60)                                  -- enough play for a rate
+    S.factions[3].currentStanding = 41500
+    WOW.fire("UPDATE_FACTION"); WOW.advance(3)
+    local res = WOW.ns.AD.Reputation(Ctx())
+    T.eq(res.list[1].id, 730, "most recent gains first")
+    T.ok(res.list[1].legacy, "battleground reputation gives a legacy point")
+    T.ok(res.list[1].exalted and res.list[1].exalted.ms > 0, "time to Exalted")
+    for _, e in ipairs(res.list) do T.ok(e.id ~= 2800, "the rank faction is not listed") end
+    NoErrors()
+end)
+
+T.test("professions: skill-ups on the played-time clock, crafting window time", function()
+    Fresh({ level = 30, skills = {
+        { skillID = 164, name = "Blacksmithing", rank = 50, maxRank = 75, skillLineCategoryID = 11 },
+        { skillID = 2575, name = "Unknown craft", rank = 5, maxRank = 75, skillLineCategoryID = 11 },
+        { skillID = 162, name = "Unarmed", rank = 40, maxRank = 150, skillLineCategoryID = 6 },
+    } })
+    WOW.advance(5)
+    local prof = TimeLedgerDB.prof
+    T.eq(prof[164].r, 50)
+    T.eq(#prof[164].h, 1, "history starts at the baseline")
+    T.ok(prof[2575], "same category as a known profession is picked up")
+    T.eq(prof[162], nil, "weapon skills are ignored")
+    WOW.advance(120)
+    S.skills[1].rank = 52
+    for _ = 1, 10 do WOW.fire("SKILL_LINES_CHANGED") end
+    WOW.advance(3)
+    T.eq(prof[164].r, 52)
+    T.eq(#prof[164].h, 1, "no history entry inside the same 5 points")
+    S.skills[1].rank = 56
+    WOW.fire("SKILL_LINES_CHANGED"); WOW.advance(3)
+    T.eq(#prof[164].h, 2, "an entry when crossing 55")
+    T.ok(prof[164].h[2][2] > prof[164].h[1][2], "history keeps the played-time clock")
+    T.eq(Today().sk[164], 6, "every point counts for the recent pace")
+    S.skills[1].rank = 75
+    WOW.fire("SKILL_LINES_CHANGED"); WOW.advance(3)
+    T.eq(prof[164].h[#prof[164].h][1], 75, "an entry at the cap")
+    WOW.fire("TRADE_SKILL_SHOW"); WOW.advance(30); WOW.fire("TRADE_SKILL_CLOSE")
+    T.near(TimeLedgerDB.craft, 30 * SEC, SEC, "crafting window time")
+    NoErrors()
+end)
+
+T.test("battlegrounds: queue wait, honor, kills, result; spending honor is no loss", function()
+    Fresh({ level = 60, maxLevel = 60, currencies = { [1792] = 1000, [3468] = 500 }, lifetimeHK = 10,
+        battlefields = { { status = "queued" } } })
+    WOW.advance(5)
+    WOW.fire("UPDATE_BATTLEFIELD_STATUS")
+    WOW.advance(120)
+    S.battlefields[1].status = "confirm"
+    WOW.fire("UPDATE_BATTLEFIELD_STATUS")
+    S.battlefields[1].status = "active"
+    S.inInstance, S.instanceType, S.instance = true, "pvp", { name = "Warsong Gulch", id = 489 }
+    WOW.fire("PLAYER_ENTERING_WORLD", false, false)
+    WOW.advance(600)
+    S.currencies[1792], S.currencies[3468], S.lifetimeHK = 1300, 800, 14
+    WOW.fire("CURRENCY_DISPLAY_UPDATE", 1792); WOW.fire("PLAYER_PVP_KILLS_CHANGED")
+    WOW.fire("CURRENCY_DISPLAY_UPDATE", 9999)
+    WOW.advance(2)
+    S.battlefieldWinner = 1
+    WOW.fire("UPDATE_BATTLEFIELD_SCORE")
+    S.inInstance, S.instanceType, S.instance = false, nil, nil
+    S.battlefields[1].status = "none"
+    WOW.fire("PLAYER_ENTERING_WORLD", false, false)
+    WOW.advance(5)
+    local runs = TimeLedgerDB.runs
+    T.eq(#runs, 1)
+    local r = runs[1]
+    T.eq(r.k, "pvp"); T.eq(r.i, 489); T.eq(r.q, 120, "queue wait"); T.eq(r.w, 1, "win")
+    T.eq(r.hon, 300); T.eq(r.rp, 300); T.eq(r.hk, 4)
+    T.near(r.t, 602 * SEC, 61 * SEC, "time inside")
+    local pvp = TimeLedgerDB.pvp
+    T.eq(pvp.gh, 300); T.eq(pvp.ah.pvp, 300); T.eq(Today().hon, 300)
+    T.ok((TimeLedgerDB.act.pvp or 0) > 0, "battleground activity time")
+    S.currencies[1792] = 500                               -- bought something
+    WOW.fire("CURRENCY_DISPLAY_UPDATE", 1792); WOW.advance(2)
+    T.eq(pvp.gh, 300, "spending is not counted"); T.eq(pvp.hon, 500, "new baseline")
+    local h = WOW.ns.AD.Honor(Ctx())
+    T.eq(h.bg[1].n, 1); T.eq(h.bg[1].winRate, 1)
+    T.eq(h.rank.n, 1, "800 rank points"); T.ok(h.rank.legacy and h.rank.legacy.n == 3, "next legacy rank is 3")
+    NoErrors()
+end)
+
+T.test("dungeon runs: boss fights, wipes, deaths; a corpse run continues the run", function()
+    Fresh({ level = 20 })
+    WOW.advance(5)
+    local function Enter()
+        S.inInstance, S.instanceType, S.instance = true, "party", { name = "The Deadmines", id = 36 }
+        WOW.fire("PLAYER_ENTERING_WORLD", false, false)
+    end
+    local function Leave()
+        S.inInstance, S.instanceType, S.instance = false, nil, nil
+        WOW.fire("PLAYER_ENTERING_WORLD", false, false)
+    end
+    Enter()
+    WOW.advance(300)
+    WOW.fire("ENCOUNTER_START", 1001, "Edwin VanCleef", 1, 5)
+    WOW.advance(60)
+    WOW.fire("ENCOUNTER_END", 1001, "Edwin VanCleef", 1, 5, 0)
+    S.dead = true
+    WOW.fire("PLAYER_DEAD")
+    Leave()                                               -- released: the corpse run is outside
+    WOW.advance(120)
+    S.dead = false
+    Enter()
+    WOW.advance(60)
+    WOW.fire("ENCOUNTER_START", 1001, "Edwin VanCleef", 1, 5)
+    WOW.advance(45)
+    WOW.fire("ENCOUNTER_END", 1001, "Edwin VanCleef", 1, 5, 1)
+    WOW.advance(30)
+    Leave()
+    WOW.advance(5)
+    -- a short look into another instance is not a run
+    S.inInstance, S.instanceType, S.instance = true, "party", { name = "Wailing Caverns", id = 43 }
+    WOW.fire("PLAYER_ENTERING_WORLD", false, false)
+    WOW.advance(20)
+    Leave()
+    local runs = TimeLedgerDB.runs
+    T.eq(#runs, 1, "one run")
+    local r = runs[1]
+    T.eq(r.n, "The Deadmines"); T.eq(r.lv, 20); T.eq(r.d, 1)
+    T.eq(#r.b, 2); T.eq(r.b[1][2], 0, "wipe"); T.eq(r.b[2][2], 1, "kill")
+    T.near(r.b[1][3], 60 * SEC, 2 * SEC, "fight length")
+    T.ok((r.st.dead or 0) >= 100 * SEC, "corpse run counted in the run")
+    T.eq(TimeLedgerDB.enc[1001], "Edwin VanCleef")
+    local inst = WOW.ns.AD.Instances(Ctx())
+    T.eq(inst.list[1].kills, 1); T.eq(inst.list[1].wipes, 1)
+    NoErrors()
+end)
+
+T.test("gold: each change is filed under the window that is or just was open", function()
+    Fresh({ level = 20, mapID = 52, money = 10000 })
+    WOW.advance(5)
+    local g = TimeLedgerDB.gold
+    local function Money(delta) S.money = S.money + delta; WOW.fire("PLAYER_MONEY"); WOW.advance(1) end
+    WOW.fire("LOOT_OPENED"); Money(500); WOW.fire("LOOT_CLOSED")
+    WOW.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 5); Money(-200); WOW.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5)
+    WOW.advance(5)
+    WOW.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 17); WOW.fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 17)
+    Money(1000)                                           -- mail taken just before the window closed
+    WOW.advance(5)
+    WOW.fire("QUEST_TURNED_IN", 1, 300, 0); Money(300)
+    WOW.advance(5)
+    Money(-50)
+    T.eq(g.i.loot, 500); T.eq(g.lm[52], 500, "loot by zone"); T.eq(g.la.world, 500, "loot by activity")
+    T.eq(g.o.vendor, 200); T.eq(g.i.mail, 1000); T.eq(g.i.quest, 300); T.eq(g.o.other, 50)
+    T.eq(g.m, 11550)
+    local d = Today()
+    T.eq(sum(d.gi), 1800); T.eq(sum(d.go), 250)
+    -- money changed while logged out is not income
+    WOW.logout()
+    S.money = 99999
+    local db = TimeLedgerDB
+    Fresh({ level = 20, mapID = 52, money = 99999 }, db, TimeLedgerAccountDB)
+    WOW.advance(3)
+    T.eq(TimeLedgerDB.gold.i.loot, 500); T.eq(sum(TimeLedgerDB.gold.i), 1800)
+    local res = WOW.ns.AD.Gold(Ctx())
+    T.eq(res.net, 1550); T.eq(res.income[1].key, "mail")
+    NoErrors()
+end)
+
+T.test("day buckets always, weekly buckets at max level only", function()
+    Fresh({ level = 30, moving = true })
+    WOW.advance(125)
+    T.near(Today().t, 120 * SEC, 61 * SEC, "day time")
+    T.eq(next(TimeLedgerDB.wk), nil, "no weeks below max level")
+    Fresh({ level = 60, maxLevel = 60, moving = true, weeklyReset = 2 * 86400 + 600 })
+    WOW.advance(125)
+    local key = WOW.ns.D.WeekKey()
+    T.eq(key, math.floor((S.epoch + 2 * 86400 + 600 - 7 * 86400) / 3600 + 0.5) * 3600, "week from the game's reset")
+    local w = TimeLedgerDB.wk[key]
+    T.ok(w and w.t > 0, "week bucket")
+    T.near(w.a.world.travel, 120 * SEC, 61 * SEC, "state per activity")
+    NoErrors()
+end)
+
+T.test("domain scans stay cheap: bursts are coalesced, unrelated currencies ignored", function()
+    local factions = {}
+    for i = 1, 40 do factions[i] = Faction(100 + i, "F" .. i, 1000, 4, 0, 3000) end
+    Fresh({ level = 30, factions = factions, currencies = { [1792] = 0 } })
+    WOW.advance(6)
+    WOW.calls = {}
+    for _ = 1, 200 do WOW.fire("UPDATE_FACTION"); WOW.fire("CURRENCY_DISPLAY_UPDATE", 42) end
+    WOW.advance(3)
+    T.ok((WOW.calls["C_Reputation.GetFactionDataByID"] or 0) <= 41, "one scan for 200 events")
+    T.eq(WOW.calls["C_CurrencyInfo.GetCurrencyInfo"] or 0, 2, "only the honor scan reads currencies")
+    NoErrors()
+end)
+
+T.test("secret values in the domain APIs never break anything", function()
+    Fresh({ level = 30, money = 100, factions = { Faction(72, "Stormwind", 3500, 5, 3000, 9000) },
+        currencies = { [1792] = 10 }, secret = {
+            ["C_Reputation.GetFactionDataByID"] = true, ["C_CurrencyInfo.GetCurrencyInfo"] = true, GetMoney = true,
+            GetInstanceInfo = true, ["C_SkillInfo.GetSkillLineInfoByID"] = true,
+        } })
+    WOW.advance(5)
+    WOW.fire("UPDATE_FACTION"); WOW.fire("PLAYER_MONEY"); WOW.fire("CURRENCY_DISPLAY_UPDATE", 1792)
+    S.inInstance, S.instanceType = true, "party"
+    WOW.fire("PLAYER_ENTERING_WORLD", false, false)
+    WOW.advance(5)
+    T.eq(next(TimeLedgerDB.rep), nil); T.eq(#TimeLedgerDB.runs, 0)
+    for _, tab in ipairs({ "rep", "honor", "prof", "week", "inst", "gold" }) do SlashCmdList.TIMELEDGER(tab) end
+    NoErrors()
+end)
+
+T.test("reset clears the domain ledgers too", function()
+    Fresh({ level = 30, money = 100, factions = { Faction(72, "Stormwind", 3500, 5, 3000, 9000) } })
+    WOW.advance(5)
+    S.factions[1].currentStanding = 3600
+    WOW.fire("UPDATE_FACTION"); WOW.advance(3)
+    T.eq(TimeLedgerDB.rep[72].g, 100)
+    SlashCmdList.TIMELEDGER("reset confirm")
+    T.eq(TimeLedgerDB.rep[72].g, nil, "gains gone, baseline kept")
+    T.eq(TimeLedgerDB.rep[72].v, 3600)
+    T.eq(next(TimeLedgerDB.day), nil)
+    NoErrors()
+end)
+
+---------------------------------------------------------------------------
 -- UI: click and hover everything on every tab, both languages, rich and empty data
 ---------------------------------------------------------------------------
 local function Exercise()
-    for _, tab in ipairs({ "overview", "charts", "insights", "zones", "habits", "alts" }) do
+    for _, tab in ipairs({ "overview", "charts", "insights", "zones", "habits", "alts", "rep", "honor", "prof", "week", "inst", "gold" }) do
         SlashCmdList.TIMELEDGER(tab)
         local main = TimeLedgerFrame
         for _ = 1, 3 do WOW.runScript(main, "OnMouseWheel", -1) end

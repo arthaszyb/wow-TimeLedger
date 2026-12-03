@@ -50,6 +50,16 @@ for loc in zhCN enUS; do
   render "$loc-empty-insights"    data_empty.lua    "$loc" tab=insights
   render "$loc-maxlevel-insights" data_maxlevel.lua "$loc" tab=insights
   render "$loc-maxlevel-alts"     data_maxlevel.lua "$loc" tab=alts
+  # domain topics: endgame character, leveling character and a fresh install
+  for t in rep honor prof week inst gold; do
+    render "$loc-maxlevel-$t" data_maxlevel.lua "$loc" tab=$t
+  done
+  for t in rep honor prof week inst gold; do
+    render "$loc-$t" demo_data.lua "$loc" tab=$t
+  done
+  for t in rep honor prof week inst gold; do
+    render "$loc-empty-$t" data_empty.lua "$loc" tab=$t
+  done
 done
 
 echo "== summary: $TOTAL render(s), $FAILED failed, $ISSUES layout issue(s) (output: $OUT)"

@@ -45,6 +45,9 @@ local alt2 = gb.character({
     minutesFor = altMinutes(0.8), curFrac = 0.35, ident = lib.identity("rogue"),
 })
 
+-- reputation, professions, honor, dungeon runs and gold of a leveling character
+dofile(here .. "/demo_domains.lua")(db, { seed = 3838, lib = lib, epoch = EPOCH, endgame = false })
+
 local function key(c) return c.name .. "-" .. c.realm:gsub("[%s%-']", "") end
 TimeLedgerDB = db
 TimeLedgerAccountDB = { ver = 1, chars = {} }

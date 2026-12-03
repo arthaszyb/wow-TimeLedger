@@ -41,6 +41,27 @@ function U.SafeBool(fn, ...)
     return v and true or false
 end
 
+-- All return values; secret ones become nil. Returns a table { n = count, ... } or nil.
+function U.SafeMulti(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local function collect(ok, ...)
+        if not ok then return nil end
+        local res = { n = select("#", ...) }
+        for i = 1, res.n do
+            local v = select(i, ...)
+            if not isSecret(v) then res[i] = v end
+        end
+        return res
+    end
+    return collect(pcall(fn, ...))
+end
+
+-- A number that is safe to use (not nil, not secret), else nil
+function U.Num(v)
+    if type(v) == "number" and not isSecret(v) then return v end
+    return nil
+end
+
 ---------------------------------------------------------------------------
 -- Formatting
 ---------------------------------------------------------------------------
@@ -88,6 +109,32 @@ function U.FmtNum(n)
     end
     if n >= 1e3 then return format("%.2fk", n / 1e3) end
     return tostring(floor(n + 0.5))
+end
+
+-- Money in copper: 12g 34s / 56s 7c / 8c (letters come from the locale)
+function U.FmtMoney(c, L)
+    c = floor((c or 0) + 0.5)
+    local neg = c < 0
+    if neg then c = -c end
+    local g, s, cu = floor(c / 10000), floor(c / 100) % 100, c % 100
+    local gl, sl, cl = (L and L.mG) or "g", (L and L.mS) or "s", (L and L.mC) or "c"
+    local out
+    if g >= 100 then out = g .. gl
+    elseif g > 0 then out = format("%d%s %d%s", g, gl, s, sl)
+    elseif s > 0 then out = format("%d%s %d%s", s, sl, cu, cl)
+    else out = cu .. cl end
+    return neg and ("-" .. out) or out
+end
+
+-- Whole days since 1970-01-01 for a YYYYMMDD day key (local calendar date)
+function U.DayNum(key)
+    local y, m, d = floor(key / 10000), floor(key / 100) % 100, key % 100
+    if m <= 2 then y = y - 1 end
+    local era = floor(y / 400)
+    local yoe = y - era * 400
+    local doy = floor((153 * (m + (m > 2 and -3 or 9)) + 2) / 5) + d - 1
+    local doe = yoe * 365 + floor(yoe / 4) - floor(yoe / 100) + doy
+    return era * 146097 + doe - 719468
 end
 
 function U.Pct(v, t)

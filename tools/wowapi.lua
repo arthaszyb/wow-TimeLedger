@@ -25,6 +25,21 @@
 --   epoch, gameTime                                    time()/GetServerTime() and GetTime(); moved by WOW.advance
 --   tzOffset (seconds, default 0)                      date()/time(table) work in UTC + tzOffset (deterministic)
 --   locale                                             GetLocale()
+--   factions = { { factionID, name, currentStanding, reaction, currentReactionThreshold, nextReactionThreshold,
+--                  isHeader, isHeaderWithRep }, ... }   C_Reputation.GetNumFactions / GetFactionDataByIndex(i) /
+--                                                      GetFactionDataByID(id) (also finds hidden ones, see below)
+--   hiddenFactions = { same entries }                  known by ID but not in the list (collapsed headers)
+--   watchedFaction = factionID                         C_Reputation.GetWatchedFactionData
+--   skills = { { skillID, name, rank, maxRank, skillLineCategoryID, isHeader }, ... }
+--                                                      C_SkillInfo.GetNumSkillLines / GetSkillLineInfo(i) / GetSkillLineInfoByID
+--   currencies = { [currencyID] = quantity }           C_CurrencyInfo.GetCurrencyInfo(id).quantity
+--   lifetimeHK                                         GetPVPLifetimeStats() -> hk
+--   battlefields = { { status, waited = ms }, ... }    GetMaxBattlefieldID / GetBattlefieldStatus(i) / GetBattlefieldTimeWaited(i)
+--   battlefieldWinner (0 Horde / 1 Alliance), factionGroup ("Alliance" default)   GetBattlefieldWinner / UnitFactionGroup
+--   instance = { name, id, difficulty }                GetInstanceInfo() while inInstance (type from instanceType)
+--   money (copper), weeklyReset (seconds)              GetMoney / C_DateAndTime.GetSecondsUntilWeeklyReset (nil: unknown)
+--   FACTION_STANDING_LABEL1..8 are English, or Chinese when the locale is zhCN when the library loads.
+--   WOW.calls[key] counts calls of every API wrapped with a secret key (resource checks in tests).
 --   secret = { UnitIsAFK = true, ["C_Map.GetBestMapForUnit"] = true }
 --       makes that API return the SECRET sentinel (see below). Keys are the API names; namespaced
 --       APIs use "C_Map.GetBestMapForUnit", "C_Map.GetMapInfo", "C_GameRules.IsHardcoreActive".
@@ -131,7 +146,7 @@ local LAYER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT 
 local FONTS = {
     GameFontNormal = { 12, { 1, 0.82, 0 } }, GameFontNormalSmall = { 10, { 1, 0.82, 0 } },
     GameFontHighlight = { 12, { 1, 1, 1 } }, GameFontHighlightSmall = { 10, { 1, 1, 1 } },
-    GameFontNormalLarge = { 16, { 1, 0.82, 0 } },
+    GameFontNormalLarge = { 16, { 1, 0.82, 0 } }, GameFontHighlightLarge = { 16, { 1, 1, 1 } },
     GameFontDisable = { 12, { 0.5, 0.5, 0.5 } }, GameFontDisableSmall = { 10, { 0.5, 0.5, 0.5 } },
     -- quest-frame fonts (dark brown on parchment, no shadow) and the dark GameFont variants
     QuestTitleFont = { 18, { 0.18, 0.12, 0.06 } }, QuestFont = { 13, { 0.18, 0.12, 0.06 } },
@@ -526,8 +541,10 @@ function issecretvalue(v) return rawequal(v, SECRET) end
 function canaccessvalue(v) return not rawequal(v, SECRET) end
 
 -- Wrap an API so WOW_STATE.secret[key] makes it return SECRET (nret times).
+WOW.calls = {}
 local function api(key, nret, fn)
     return function(...)
+        WOW.calls[key] = (WOW.calls[key] or 0) + 1
         local sec = WOW_STATE.secret
         if sec and sec[key] then
             if nret == 3 then return SECRET, SECRET, SECRET elseif nret == 2 then return SECRET, SECRET end
@@ -573,6 +590,74 @@ C_Map = {
     end),
 }
 GetZoneText = api("GetZoneText", 1, function() return (WOW_STATE.mapNames or {})[WOW_STATE.mapID] or "" end)
+
+-- reputation, skills, currencies, PvP, battlegrounds, instances, money
+local function copy(t)
+    if type(t) ~= "table" then return nil end
+    local c = {}
+    for k, v in pairs(t) do c[k] = v end
+    return c
+end
+local function findBy(list, field, id)
+    for _, e in ipairs(list or {}) do if e[field] == id then return e end end
+end
+C_Reputation = {
+    GetNumFactions = api("C_Reputation.GetNumFactions", 1, function() return #(WOW_STATE.factions or {}) end),
+    GetFactionDataByIndex = api("C_Reputation.GetFactionDataByIndex", 1, function(i) return copy((WOW_STATE.factions or {})[i]) end),
+    GetFactionDataByID = api("C_Reputation.GetFactionDataByID", 1, function(id)
+        return copy(findBy(WOW_STATE.factions, "factionID", id) or findBy(WOW_STATE.hiddenFactions, "factionID", id))
+    end),
+    GetWatchedFactionData = api("C_Reputation.GetWatchedFactionData", 1, function()
+        local id = WOW_STATE.watchedFaction
+        return id and copy(findBy(WOW_STATE.factions, "factionID", id) or findBy(WOW_STATE.hiddenFactions, "factionID", id))
+    end),
+}
+C_SkillInfo = {
+    GetNumSkillLines = api("C_SkillInfo.GetNumSkillLines", 1, function() return #(WOW_STATE.skills or {}) end),
+    GetSkillLineInfo = api("C_SkillInfo.GetSkillLineInfo", 1, function(i) return copy((WOW_STATE.skills or {})[i]) end),
+    GetSkillLineInfoByID = api("C_SkillInfo.GetSkillLineInfoByID", 1, function(id) return copy(findBy(WOW_STATE.skills, "skillID", id)) end),
+}
+C_CurrencyInfo = {
+    GetCurrencyInfo = api("C_CurrencyInfo.GetCurrencyInfo", 1, function(id)
+        local q = (WOW_STATE.currencies or {})[id]
+        if q then return { currencyID = id, quantity = q } end
+    end),
+}
+C_DateAndTime = {
+    GetSecondsUntilWeeklyReset = api("C_DateAndTime.GetSecondsUntilWeeklyReset", 1, function() return WOW_STATE.weeklyReset end),
+}
+GetPVPLifetimeStats = api("GetPVPLifetimeStats", 1, function() return WOW_STATE.lifetimeHK end)
+GetMaxBattlefieldID = api("GetMaxBattlefieldID", 1, function() return math.max(1, #(WOW_STATE.battlefields or {})) end)
+GetBattlefieldStatus = api("GetBattlefieldStatus", 1, function(i)
+    local b = (WOW_STATE.battlefields or {})[i]
+    return b and b.status or "none"
+end)
+GetBattlefieldTimeWaited = api("GetBattlefieldTimeWaited", 1, function(i)
+    local b = (WOW_STATE.battlefields or {})[i]
+    return b and b.waited or 0
+end)
+GetBattlefieldWinner = api("GetBattlefieldWinner", 1, function() return WOW_STATE.battlefieldWinner end)
+UnitFactionGroup = api("UnitFactionGroup", 2, function(u)
+    if isPlayer(u) then local g = WOW_STATE.factionGroup or "Alliance"; return g, g end
+end)
+GetInstanceInfo = function()
+    if WOW_STATE.secret and WOW_STATE.secret.GetInstanceInfo then
+        return SECRET, SECRET, SECRET, SECRET, SECRET, SECRET, SECRET, SECRET
+    end
+    WOW.calls.GetInstanceInfo = (WOW.calls.GetInstanceInfo or 0) + 1
+    local i = WOW_STATE.inInstance and WOW_STATE.instance
+    if not i then
+        return (WOW_STATE.mapNames or {})[WOW_STATE.mapID] or "", "none", 0, "", 0, 0, false, WOW_STATE.mapID or 0
+    end
+    return i.name, WOW_STATE.instanceType or "party", i.difficulty or 1, "", 5, 0, false, i.id
+end
+GetMoney = api("GetMoney", 1, function() return WOW_STATE.money end)
+do
+    local en = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+    local zh = { "仇恨", "敌对", "冷淡", "中立", "友善", "尊敬", "崇敬", "崇拜" }
+    local labels = WOW_STATE.locale == "zhCN" and zh or en
+    for i = 1, 8 do _G["FACTION_STANDING_LABEL" .. i] = labels[i] end
+end
 GetRealZoneText = GetZoneText
 UnitName = api("UnitName", 2, function(u) if isPlayer(u) then return WOW_STATE.name, nil end end)
 GetRealmName = api("GetRealmName", 1, function() return WOW_STATE.realm end)

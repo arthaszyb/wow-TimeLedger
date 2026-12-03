@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+Topics: the window now has a row of topics at the top. **Leveling** holds the existing pages; new are **Reputation**, **Honor**, **Professions**, **Endgame** (This week, Instances) and **Gold**, each recorded from this version on, with estimates of the played time to the next goal at your recent pace.
+- **Reputation**: standing, recent gains, gain per hour played, time to the next standing and to Exalted, and where the gains came from. Battleground reputations that give a legacy point are marked.
+- **Honor**: PvP rank and the time to the next rank and the next legacy rank, honor and rank points per hour, honorable kills, battleground statistics (games, win rate, length, queue, honor per hour, kills) and recent games.
+- **Professions**: skill, skill-ups per hour played, time to the next step and the cap, the played time each step took, and time with profession windows open.
+- **Endgame**: at max level, each week's time per activity and what it was made of, the last 8 weeks, and time inside instances split into boss fights, trash, travel, waiting and corpse runs; every dungeon and raid run (any level) with typical and fastest times, deaths, kills and wipes.
+- **Gold**: balance and net income, income and spending by source, looted gold per hour by activity and zone, and the net of each of the last 14 days.
+- New commands: `/tl rep`, `honor`, `prof`, `combat` (`week`, `inst`), `gold`.
+- Resource use: event driven; bursts of game events cause at most one short scan every 2 seconds. No combat log, bag, loot-message or auction house scanning.
+
 ## 1.62.0
 - Combat is split into **World combat** (野外打怪) and **Dungeon** (副本): combat inside a dungeon, raid or battleground now has its own category and colour in the bars, charts, tooltips and legend, and counts as effective time. Levels recorded earlier keep all their combat under world combat.
 
