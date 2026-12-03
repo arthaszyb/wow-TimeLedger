@@ -27,11 +27,10 @@ ns.T = T
 local floor, max, min = math.floor, math.max, math.min
 local Safe, SafeNum, SafeBool, Sub, Add = U.Safe, U.SafeNum, U.SafeBool, U.Sub, U.Add
 
-T.DB_VERSION = 3
+T.DB_VERSION = 4
 T.DEFAULT_INTERVAL = 60
 T.MIN_INTERVAL, T.MAX_INTERVAL = 1, 600
 local SESSION_GAP = 300      -- a login within 5 minutes of the last activity continues the session (/reload, disconnects)
-local MAX_SESSIONS = 500
 
 local db, adb
 local interval = T.DEFAULT_INTERVAL
@@ -83,6 +82,7 @@ local function CurrentMap()
     end
     return lastMap or 0
 end
+T.CurrentMap = CurrentMap
 
 local function HeatCell()
     if type(date) ~= "function" then return nil end
@@ -123,14 +123,15 @@ local function Record(ms, lvOverride, combatMs)
     Add(Sub(rec, "cx"), ctx, ms)
 
     combatMs = min(combatMs or 0, ms)
+    local cst = ctx == "inst" and "dungeon" or "combat"
     if combatMs > 0 then
-        local cst = ctx == "inst" and "dungeon" or "combat"
         Add(rec.s, cst, combatMs)
         Add(mx, cst, combatMs)
     end
     local rest = ms - combatMs
+    local st
     if rest > 0 then
-        local st = CurrentState()
+        st = CurrentState()
         Add(rec.s, st, rest)
         Add(mx, st, rest)
         local mounted = SafeBool(IsMounted)
@@ -145,6 +146,7 @@ local function Record(ms, lvOverride, combatMs)
         session.e = Now()
         session.l1 = lv
     end
+    ns.D.OnTime(ms, combatMs, cst, st, lv)
 end
 
 local errShown
@@ -286,6 +288,7 @@ function T.OnXP()
 end
 
 function T.OnQuestTurnedIn(xpReward)
+    ns.D.OnQuestTurnedIn()
     if not db or type(xpReward) ~= "number" or U.IsSecret(xpReward) or xpReward <= 0 then return end
     if not XPTracked() then return end
     Add(T.Rec(T.CurLevel()), "xq", xpReward)
@@ -299,6 +302,7 @@ function T.OnDeath()
     local rec = T.Rec(T.CurLevel())
     Add(rec, "d", 1)
     Add(Sub(rec, "dm"), CurrentMap(), 1)
+    ns.D.OnDeath()
 end
 
 function T.OnCombatStart()
@@ -324,6 +328,7 @@ function T.OnEnteringWorld()
     combatAccum = 0
     combatStart = SafeBool(UnitAffectingCombat, "player") and now or nil
     CurrentMap()
+    ns.D.CheckInstance()
 end
 
 function T.OnLevelUp(newLevel)
@@ -342,6 +347,7 @@ end
 
 function T.OnLogout()
     T.Sample()
+    ns.D.OnLogout()
     if session then session.e = Now() end
     T.UpdateAccount()
 end
@@ -361,7 +367,6 @@ local function StartSession()
     end
     session = { s = now, e = now, t = 0, xp = 0, l0 = lv, l1 = lv }
     db.sess[#db.sess + 1] = session
-    while #db.sess > MAX_SESSIONS do table.remove(db.sess, 1) end
 end
 
 ---------------------------------------------------------------------------
@@ -489,7 +494,7 @@ local function Migrate()
             rec.p = rec.p or 0
         end
     end
-    -- v3 only adds fields, created on first use
+    -- v3 and v4 only add fields, created on first use (v4: see Ledger.lua)
     db.ver = T.DB_VERSION
 end
 
@@ -511,6 +516,7 @@ function T.Init()
     curLevel = SafeNum(UnitLevel, "player")
     combatStart = SafeBool(UnitAffectingCombat, "player") and lastTime or nil
     StartSession()
+    ns.D.Init(db)
     T.OnXP()
     T.UpdateAccount()
     T.StartTicker()
@@ -521,6 +527,7 @@ end
 function T.Reset()
     wipe(db.lv); wipe(db.maps); wipe(db.heat); wipe(db.sess)
     db.baselined, db.preLv, db.mountLv = nil, nil, nil
+    ns.D.Reset()
     session = nil
     StartSession()
     xs = nil

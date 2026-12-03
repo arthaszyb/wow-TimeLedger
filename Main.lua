@@ -1,6 +1,6 @@
 -- Events and slash commands.
 local ADDON, ns = ...
-local T, UI, L = ns.T, ns.UI, ns.L
+local T, D, UI, L = ns.T, ns.D, ns.UI, ns.L
 
 function ns.Print(msg)
     print("|cff66ccff" .. L.title .. "|r " .. msg)
@@ -24,6 +24,25 @@ local handlers = {
     QUEST_TURNED_IN = function(_, xpReward) T.OnQuestTurnedIn(xpReward) end,
     PLAYER_DEAD = T.OnDeath,
     TIME_PLAYED_MSG = function(total, level) if T.OnTimePlayed(total, level) then SafeRefresh() end end,
+    -- domain ledgers (Ledger.lua)
+    ZONE_CHANGED_NEW_AREA = D.CheckInstance,
+    UPDATE_FACTION = D.OnFactionEvent,
+    CHAT_MSG_COMBAT_FACTION_CHANGE = D.OnFactionEvent,
+    SKILL_LINES_CHANGED = D.OnSkillEvent,
+    TRADE_SKILL_SHOW = D.OnCraftShow,
+    TRADE_SKILL_CLOSE = D.OnCraftClose,
+    CURRENCY_DISPLAY_UPDATE = D.OnCurrency,
+    PLAYER_PVP_KILLS_CHANGED = D.OnPvPKills,
+    UPDATE_BATTLEFIELD_STATUS = D.OnBattlefieldStatus,
+    UPDATE_BATTLEFIELD_SCORE = D.CheckWinner,
+    ENCOUNTER_START = D.OnEncounterStart,
+    ENCOUNTER_END = D.OnEncounterEnd,
+    PLAYER_MONEY = D.OnMoney,
+    PLAYER_INTERACTION_MANAGER_FRAME_SHOW = D.OnInteractionShow,
+    PLAYER_INTERACTION_MANAGER_FRAME_HIDE = D.OnInteractionHide,
+    LOOT_OPENED = D.OnLootOpened,
+    LOOT_CLOSED = D.OnLootClosed,
+    CHAT_MSG_MONEY = D.OnMoneyLooted,
 }
 
 ev:SetScript("OnEvent", function(_, event, ...)
@@ -31,7 +50,8 @@ ev:SetScript("OnEvent", function(_, event, ...)
         T.Init()
         UI.Build()
         T.onSample = UI.Refresh
-        for name in pairs(handlers) do ev:RegisterEvent(name) end
+        -- an event this client does not know must not stop the others from registering
+        for name in pairs(handlers) do pcall(ev.RegisterEvent, ev, name) end
         return
     end
     local h = handlers[event]
@@ -41,7 +61,13 @@ ev:SetScript("OnEvent", function(_, event, ...)
     end
 end)
 
-local TABS = { overview = true, charts = true, chart = "charts", insights = true, zones = true, habits = true, alts = true }
+-- slash words: pages and topics (true = the word itself), and a few aliases
+local TABS = {
+    overview = true, charts = true, chart = "charts", insights = true, zones = true, habits = true, alts = true,
+    level = true, leveling = "level", rep = true, reputation = "rep", honor = true, pvp = "honor",
+    prof = true, professions = "prof", profession = "prof", combat = true, endgame = "combat",
+    week = true, inst = true, instances = "inst", gold = true, money = "gold",
+}
 
 SLASH_TIMELEDGER1 = "/tl"
 SLASH_TIMELEDGER2 = "/timeledger"

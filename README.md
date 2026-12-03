@@ -1,12 +1,16 @@
 # TimeLedger
 
-See where your leveling time goes, level by level: fighting in the open world or in dungeons, running around, taking flights, standing still, AFK or dead. TimeLedger turns that into charts, your own leveling pace with an estimate of the time to max level, the zones that pay off best, when you play, and how your characters compare.
+See where your time goes. On the way to max level: every level split into fighting in the open world or in dungeons, running around, taking flights, standing still, AFK or dead, with charts, your own leveling pace and an estimate of the time to max level, the zones that pay off best, when you play, and how your characters compare. Alongside and after leveling: reputation, honor and PvP rank, professions, dungeons, raids and battlegrounds, and gold, each with what it cost you in played time and how long the next goal takes at your recent pace.
 
 The addon switches between English and Simplified Chinese automatically, following the game client's language.
 
 ![Insights](docs/screenshots/insights.jpg)
 
 ## Features
+
+The window has a row of topics at the top: **Leveling**, **Reputation**, **Honor**, **Professions**, **Endgame** and **Gold**. Leveling and Endgame have pages of their own in a second row.
+
+### Leveling
 
 **Overview** - every level with a stacked bar of how its time was spent, the effective leveling time, and the zones you spent it in.
 
@@ -26,12 +30,29 @@ The addon switches between English and Simplified Chinese automatically, followi
 
 **Alts** - every character that uses TimeLedger, with the average time per level in 10-level bands, plus a head-to-head with the character you have the most completed levels in common with.
 
+### Progress beside and after leveling
+
+Estimates in these topics use the last 14 days: what you gained divided by the time you played on those days, so "12h" means 12 hours of play at the way you have been playing lately (the tooltip adds roughly how many days that is).
+
+**Reputation** - every faction with its standing, gains in the last 14 days, gain per hour played, and the played time to the next standing and to Exalted. The tooltip shows where the reputation came from (zone, and open world / dungeon / battleground). Battleground reputations, whose Exalted gives a legacy point, are marked.
+
+**Honor** - PvP rank with the played time to the next rank and to the next rank that gives a legacy point (3, 7, 10, 13, 14), honor and rank points per hour, honorable kills, and per battleground: games, win rate, typical length and queue, honor per hour and kills per game. The last games are listed with their result.
+
+**Professions** - skill, recent skill-ups per hour played, the played time to the next step (75 / 150 / 225 / 300) and to the cap, how much played time each step actually took, the gold spent on training, recipes and supplies bought from vendors (with gold per skill point), and how long profession windows were open. Professions whose 150 / 225 / 300 give a legacy point are marked.
+
+**Endgame**
+- *This week*: at max level, the week's time per activity (open world, cities and inns, dungeons, raids, battlegrounds) with what it was made of, the last 8 weeks side by side, and the time inside dungeons and raids split into boss fights, trash, travel, waiting and corpse runs. Weeks follow the game's weekly reset.
+- *Instances*: every dungeon and raid you entered (at any level) with runs, typical and fastest time, deaths per run, boss kills and wipes, and the most recent runs. Going back in within 15 minutes, after a wipe or a corpse run, continues the same run.
+
+**Gold** - gold now, net income over the last 7 days, per hour played and since tracking, where gold came from and where it went (loot, quests, vendors, auction house, mail, trade, trainers, flights), looted gold per hour by activity and the best zones for it, and the net of each of the last 14 days.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `/tl` | Open or close the window (`/timeledger` also works) |
-| `/tl overview`, `charts`, `insights`, `zones`, `habits`, `alts` | Open a tab |
+| `/tl overview`, `charts`, `insights`, `zones`, `habits`, `alts` | Open a leveling page |
+| `/tl rep`, `honor`, `prof`, `combat`, `gold` | Open a topic (`/tl week` and `/tl inst` open the endgame pages) |
 | `/tl check` | Compare with the game's total played time (/played) |
 | `/tl interval <seconds>` | Recording interval, default 60, range 1-600 |
 | `/tl reset` | Delete this character's records (confirm with `/tl reset confirm`) |
@@ -62,8 +83,13 @@ Only combat is split by where it happens; travel, idle and the other categories 
 - The estimate of the time to max level extrapolates your recent levels. It is played time, and it gets better the more levels you complete.
 - Records are saved on logout or `/reload`; if the game crashes, that session's records are lost.
 - Data is kept per character; a compact summary of each character is shared across your account for the Alts tab.
+- **Reputation, honor, professions, instances and gold are recorded from version 2.0.0 on**; what you already had at that point is the starting point, not a gain. Gold is filed under the window that was open when it changed: repairs count as vendors, auction sales arrive by mail. Profession gold covers training, recipes and supplies bought from vendors; gathered materials and auction house trades are not included.
+- A reputation under a collapsed header in the reputation panel is picked up once you expand it (or watch it); gains before that are not recorded.
+- **Resource use**: everything is driven by game events. Bursts of events (reputation, skills, currencies, gold) trigger at most one short scan every 2 seconds, and nothing reads the combat log, bags, loot messages or the auction house. Nothing you have recorded is ever deleted automatically: finished days, weeks and instance runs are packed into one compact line each, so a heavy year of play at max level (every day, about 1,100 dungeons, raids and battlegrounds) adds about 0.5 MB to the character's saved file, a typical year 0.1-0.2 MB.
 
 ## Preview
+
+**Leveling**
 
 | Overview | Charts |
 | --- | --- |
@@ -73,11 +99,22 @@ Only combat is split by where it happens; travel, idle and the other categories 
 | **Alts** | |
 | ![Alts](docs/screenshots/alts.jpg) | |
 
-The previews are rendered from the addon's own code with demo data (see `tools/preview`); fonts differ slightly from the game.
+**Beside and after leveling**
+
+| Reputation | Honor |
+| --- | --- |
+| ![Reputation](docs/screenshots/rep.jpg) | ![Honor](docs/screenshots/honor.jpg) |
+| **Professions** | **Gold** |
+| ![Professions](docs/screenshots/prof.jpg) | ![Gold](docs/screenshots/gold.jpg) |
+| **Endgame: week** | **Endgame: instances** |
+| ![Endgame week](docs/screenshots/week.jpg) | ![Endgame instances](docs/screenshots/instances.jpg) |
+
+The previews are rendered from the addon's own code with demo data (`tools/preview/screenshots.sh` regenerates them); fonts differ slightly from the game.
 
 ## Development
 
-- `tests/run.sh` runs everything: luacheck, unit tests of the analysis, simulated play sessions against the real addon code (events, timers, restricted values, data upgrades, every tab and control in both languages) and layout checks of every tab. `tests/run.sh --no-render` skips the browser part.
+- `tests/run.sh` runs everything: luacheck, unit tests of the analysis, simulated play sessions against the real addon code (events, timers, restricted values, data upgrades, reputation, professions, battlegrounds, dungeon runs, gold, every tab and control in both languages) and layout checks of every tab. `tests/run.sh --no-render` skips the browser part.
+- `docs/PLAN.md` (Chinese) is the roadmap: what is planned, the resource assessment and what still needs checking in the game.
 - `tools/preview/run.sh <dir>` renders every tab to PNG; see `tools/preview/README.md`.
 - Releases: raising `## Version` in `TimeLedger.toc` on `main` (or pushing a tag such as `v1.61.0`) packages the addon and uploads it to CurseForge; see `.github/workflows/release.yml`.
 

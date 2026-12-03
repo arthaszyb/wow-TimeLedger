@@ -1,5 +1,6 @@
--- Main window: frame, tab bar, shared widgets and the per-level tooltip.
--- Each tab lives in its own file and registers itself with UI.AddTab.
+-- Main window: frame, two rows of tabs (topics, and the pages of the current topic),
+-- shared widgets and the per-level tooltip.
+-- Each page lives in its own file and registers itself with UI.AddTab.
 local _, ns = ...
 local U, A, L = ns.U, ns.A, ns.L
 local UI = {}
@@ -9,9 +10,10 @@ local floor, max, min = math.floor, math.max, math.min
 local format = string.format
 
 UI.WHITE = "Interface\\Buttons\\WHITE8X8"
--- pages are laid out in a 700x490 area; the padding keeps them clear of the dialog border
-UI.PAD_X, UI.PAD_TOP, UI.PAD_BOTTOM = 14, 16, 14
-UI.FW, UI.FH = 700 + 2 * UI.PAD_X, 490 + UI.PAD_TOP + UI.PAD_BOTTOM
+-- pages are laid out in a 700x490 area; the padding keeps them clear of the dialog border.
+-- SUBH is the row of page tabs under the topic tabs: pages start that much lower.
+UI.PAD_X, UI.PAD_TOP, UI.PAD_BOTTOM, UI.SUBH = 14, 16, 14, 22
+UI.FW, UI.FH = 700 + 2 * UI.PAD_X, 490 + UI.SUBH + UI.PAD_TOP + UI.PAD_BOTTOM
 -- Parchment theme, like the quest frame: dark ink on paper, no text shadows.
 -- Category colours are deep enough to read on parchment.
 UI.COLOR = {
@@ -32,9 +34,10 @@ UI.PARCHMENT_FILE = "Interface\\QuestFrame\\QuestBG"
 UI.PARCHMENT_COLOR = { 0.86, 0.78, 0.60 }
 UI.BORDER = "Interface\\DialogFrame\\UI-DialogBox-Border"
 
-local W = { tabs = {}, pages = {} }
+local W = { tabs = {}, pages = {}, topics = {} }
 UI.W = W
 local tabs, current = {}, nil
+local topics, lastTab = {}, {}
 
 ---------------------------------------------------------------------------
 -- Widgets
@@ -161,6 +164,7 @@ function UI.Ctx()
     ctx = {
         db = db, adb = adb, cur = ns.T.CurLevel(), maxLevel = ns.T.MaxLevel(),
         now = U.SafeNum(time) or 0, key = ns.T.CharKey(), xp = U.SafeNum(UnitXP, "player"),
+        today = ns.D.DayKey(), week = ns.D.WeekKey(),
     }
     return ctx
 end
@@ -172,6 +176,11 @@ function UI.Get(key)
         elseif key == "trend" then c.trend = A.Trend(UI.Get("levels")) or false
         elseif key == "totals" then c.totals = A.Totals(c)
         elseif key == "zones" then c.zones = A.Zones(c)
+        elseif key == "rep" then c.rep = ns.AD.Reputation(c)
+        elseif key == "honor" then c.honor = ns.AD.Honor(c)
+        elseif key == "prof" then c.prof = ns.AD.Professions(c)
+        elseif key == "inst" then c.inst = ns.AD.Instances(c)
+        elseif key == "gold" then c.gold = ns.AD.Gold(c)
         end
     end
     return c[key] or nil
@@ -242,24 +251,64 @@ end
 ---------------------------------------------------------------------------
 -- Window and tabs
 ---------------------------------------------------------------------------
--- def = { key, label, Build(page), Refresh(page), OnWheel(page, delta), legend = bool }
+-- Topics, in tab order: { key, label, desc } (desc is shown under the topic tabs when it has one page)
+function UI.AddTopic(def)
+    topics[#topics + 1] = def
+end
+
+-- def = { key, label, topic (default "level"), Build(page), Refresh(page), OnWheel(page, delta), legend = bool }
 function UI.AddTab(def)
+    def.topic = def.topic or "level"
     tabs[#tabs + 1] = def
 end
 
-local function MakeTabButton(def, x)
+local function TopicTabs(topic)
+    local out = {}
+    for _, def in ipairs(tabs) do if def.topic == topic then out[#out + 1] = def end end
+    return out
+end
+UI.TopicTabs = TopicTabs
+
+local function TopicDef(key)
+    for _, t in ipairs(topics) do if t.key == key then return t end end
+end
+
+-- Topic tab: heading font, sized to its label
+local function MakeTopicButton(def, x)
     local b = CreateFrame("Button", nil, W.f)
-    b:SetSize(72, 24)
-    b:SetPoint("TOPLEFT", x + UI.PAD_X, -6 - UI.PAD_TOP)
-    b.label = UI.Text(b, "GameFontNormal", "CENTER", 72)
-    b.label:SetPoint("CENTER", 0, 0)
+    b.label = UI.Text(b, "GameFontNormal", "CENTER")
     b.label:SetText(def.label)
+    local w = max(64, floor(b.label:GetStringWidth() + 20))
+    b:SetSize(w, 24)
+    b.label:SetWidth(w)
+    b:SetPoint("TOPLEFT", x + UI.PAD_X, -6 - UI.PAD_TOP)
+    b.label:SetPoint("CENTER", 0, 0)
     b.ul = UI.Rect(b, UI.HEAD[1], UI.HEAD[2], UI.HEAD[3], 1)
     b.ul:SetPoint("BOTTOMLEFT", 6, 0)
     b.ul:SetPoint("BOTTOMRIGHT", -6, 0)
     b.ul:SetHeight(2)
+    b:SetScript("OnClick", function() UI.ShowTopic(def.key) end)
+    W.topics[def.key] = b
+    return w
+end
+
+-- Page tab in the second row: small text, muted unless selected
+local function MakeTabButton(def, x)
+    local b = CreateFrame("Button", nil, W.f)
+    b.label = UI.Text(b, "GameFontNormalSmall", "CENTER")
+    b.label:SetText(def.label)
+    local w = max(48, floor(b.label:GetStringWidth() + 16))
+    b:SetSize(w, 18)
+    b.label:SetWidth(w)
+    b:SetPoint("TOPLEFT", x + UI.PAD_X, -33 - UI.PAD_TOP)
+    b.label:SetPoint("CENTER", 0, 1)
+    b.ul = UI.Rect(b, UI.HEAD[1], UI.HEAD[2], UI.HEAD[3], 1)
+    b.ul:SetPoint("BOTTOMLEFT", 4, 0)
+    b.ul:SetPoint("BOTTOMRIGHT", -4, 0)
+    b.ul:SetHeight(1)
     b:SetScript("OnClick", function() UI.SetTab(def.key) end)
     W.tabs[def.key] = b
+    return w
 end
 
 local function BuildLegend(f)
@@ -340,16 +389,25 @@ function UI.Build()
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -5, -5)
 
-    local tabX = max(104, floor(title:GetStringWidth() + 26))   -- tabs start after the title
-    for i, def in ipairs(tabs) do
-        MakeTabButton(def, tabX + (i - 1) * 74)
-        local page = CreateFrame("Frame", nil, f)
-        page:SetPoint("TOPLEFT", UI.PAD_X, -UI.PAD_TOP)
-        page:SetPoint("BOTTOMRIGHT", -UI.PAD_X, UI.PAD_BOTTOM)
-        page:Hide()
-        W.pages[def.key] = page
-        def.Build(page)
+    local x = max(104, floor(title:GetStringWidth() + 26))   -- topic tabs start after the title
+    for _, t in ipairs(topics) do
+        x = x + MakeTopicButton(t, x) + 2
+        -- the topic's pages in the second row, aligned with the title
+        local px = 10
+        for _, def in ipairs(TopicTabs(t.key)) do
+            px = px + MakeTabButton(def, px) + 4
+            local page = CreateFrame("Frame", nil, f)
+            page:SetPoint("TOPLEFT", UI.PAD_X, -UI.PAD_TOP - UI.SUBH)
+            page:SetPoint("BOTTOMRIGHT", -UI.PAD_X, UI.PAD_BOTTOM)
+            page:Hide()
+            W.pages[def.key] = page
+            def.Build(page)
+        end
     end
+    -- one-line description in place of the page tabs for topics with a single page
+    W.topicDesc = UI.Text(f, "GameFontHighlightSmall", "LEFT", 680)
+    W.topicDesc:SetPoint("TOPLEFT", 14 + UI.PAD_X, -36 - UI.PAD_TOP)
+    W.topicDesc:SetTextColor(unpack(UI.MUTED))
     BuildLegend(f)
 
     f:EnableMouseWheel(true)
@@ -360,6 +418,7 @@ function UI.Build()
             UI.Refresh()
         end
     end)
+    f:SetScript("OnHide", function() U.ClearUnpacked() end)
     f:SetScript("OnShow", function()
         ns.T.UpdateAccount()
         for _, def in ipairs(tabs) do if def.OnOpen then def.OnOpen(W.pages[def.key]) end end
@@ -375,13 +434,36 @@ end
 function UI.SetTab(key)
     if not UI.TabDef(key) then key = tabs[1].key end
     current = key
+    local topic = UI.TabDef(key).topic
+    lastTab[topic] = key
+    local siblings = TopicTabs(topic)
     for _, def in ipairs(tabs) do
-        W.pages[def.key]:SetShown(def.key == key)
-        W.tabs[def.key].ul:SetShown(def.key == key)
+        local on = def.key == key
+        W.pages[def.key]:SetShown(on)
+        local b = W.tabs[def.key]
+        b:SetShown(def.topic == topic and #siblings > 1)
+        b.ul:SetShown(on)
+        if on then b.label:SetTextColor(unpack(UI.HEAD)) else b.label:SetTextColor(unpack(UI.MUTED)) end
     end
+    for _, t in ipairs(topics) do W.topics[t.key].ul:SetShown(t.key == topic) end
+    local td = TopicDef(topic)
+    W.topicDesc:SetShown(#siblings <= 1 and td and td.desc ~= nil)
+    W.topicDesc:SetText(td and td.desc or "")
     W.legend:SetShown(UI.TabDef(key).legend and true or false)
     UI.Refresh()
 end
+
+-- Open a topic on the page that was last shown in it
+function UI.ShowTopic(topic)
+    local key = lastTab[topic]
+    if not key then
+        local list = TopicTabs(topic)
+        key = list[1] and list[1].key
+    end
+    if key then UI.SetTab(key) end
+end
+
+function UI.IsTopic(key) return TopicDef(key) ~= nil end
 
 function UI.Refresh()
     if not W.f or not W.f:IsShown() then return end
@@ -392,8 +474,15 @@ end
 
 function UI.Show(key)
     W.f:Show()
-    if key then UI.SetTab(key) end
+    if key and UI.IsTopic(key) then UI.ShowTopic(key) elseif key then UI.SetTab(key) end
 end
+
+UI.AddTopic({ key = "level", label = L.topicLevel })
+UI.AddTopic({ key = "rep", label = L.topicRep, desc = L.descRep })
+UI.AddTopic({ key = "honor", label = L.topicHonor, desc = L.descHonor })
+UI.AddTopic({ key = "prof", label = L.topicProf, desc = L.descProf })
+UI.AddTopic({ key = "combat", label = L.topicCombat })
+UI.AddTopic({ key = "gold", label = L.topicGold, desc = L.descGold })
 
 function UI.ToggleWindow()
     W.f:SetShown(not W.f:IsShown())

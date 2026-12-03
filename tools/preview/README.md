@@ -9,7 +9,7 @@ automated tests.
 * `wowmock.lua` - thin render CLI on top of the library.
 * `render.js` - lays the dumped tree out and draws it with Playwright/Chromium.
 * `demo_data.lua`, `data_empty.lua`, `data_maxlevel.lua` (+ `demo_lib.lua`, the shared deterministic generator) - data sets.
-* `run.sh` - renders the standard set; `selftest.sh` - checks the harness itself with a throwaway fake addon.
+* `run.sh` - renders the standard set; `selftest.sh` - checks the harness itself with a throwaway fake addon. `screenshots.sh` - regenerates the README gallery (`docs/screenshots`, enUS JPEG).
 
 This is an approximation: fonts and text metrics differ from the game (`GetStringWidth` inside the mock is
 a heuristic), so use it to spot layout problems, not for pixel accuracy. `|cAARRGGBB..|r` escapes are

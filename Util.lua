@@ -41,6 +41,27 @@ function U.SafeBool(fn, ...)
     return v and true or false
 end
 
+-- All return values; secret ones become nil. Returns a table { n = count, ... } or nil.
+function U.SafeMulti(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local function collect(ok, ...)
+        if not ok then return nil end
+        local res = { n = select("#", ...) }
+        for i = 1, res.n do
+            local v = select(i, ...)
+            if not isSecret(v) then res[i] = v end
+        end
+        return res
+    end
+    return collect(pcall(fn, ...))
+end
+
+-- A number that is safe to use (not nil, not secret), else nil
+function U.Num(v)
+    if type(v) == "number" and not isSecret(v) then return v end
+    return nil
+end
+
 ---------------------------------------------------------------------------
 -- Formatting
 ---------------------------------------------------------------------------
@@ -88,6 +109,32 @@ function U.FmtNum(n)
     end
     if n >= 1e3 then return format("%.2fk", n / 1e3) end
     return tostring(floor(n + 0.5))
+end
+
+-- Money in copper: 12g 34s / 56s 7c / 8c (letters come from the locale)
+function U.FmtMoney(c, L)
+    c = floor((c or 0) + 0.5)
+    local neg = c < 0
+    if neg then c = -c end
+    local g, s, cu = floor(c / 10000), floor(c / 100) % 100, c % 100
+    local gl, sl, cl = (L and L.mG) or "g", (L and L.mS) or "s", (L and L.mC) or "c"
+    local out
+    if g >= 100 then out = g .. gl
+    elseif g > 0 then out = format("%d%s %d%s", g, gl, s, sl)
+    elseif s > 0 then out = format("%d%s %d%s", s, sl, cu, cl)
+    else out = cu .. cl end
+    return neg and ("-" .. out) or out
+end
+
+-- Whole days since 1970-01-01 for a YYYYMMDD day key (local calendar date)
+function U.DayNum(key)
+    local y, m, d = floor(key / 10000), floor(key / 100) % 100, key % 100
+    if m <= 2 then y = y - 1 end
+    local era = floor(y / 400)
+    local yoe = y - era * 400
+    local doy = floor((153 * (m + (m > 2 and -3 or 9)) + 2) / 5) + d - 1
+    local doe = yoe * 365 + floor(yoe / 4) - floor(yoe / 100) + doy
+    return era * 146097 + doe - 719468
 end
 
 function U.Pct(v, t)
@@ -182,6 +229,117 @@ function U.RobustZ(values)
 end
 
 U.exp, U.log = exp, log
+
+---------------------------------------------------------------------------
+-- Packed records. Old records (days, weeks, instance runs) are kept forever, as one compact line
+-- of text each instead of a nested table: about a third of the space in the saved file and much
+-- less memory. Lossless for what the records hold: numbers, strings, booleans and nested tables
+-- whose keys are identifiers or numbers.
+---------------------------------------------------------------------------
+local function packValue(v, out)
+    local tv = type(v)
+    if tv == "number" then
+        if v % 1 == 0 and abs(v) < 1e15 then out[#out + 1] = tostring(v)
+        else out[#out + 1] = format("%.17g", v) end
+    elseif tv == "string" then
+        out[#out + 1] = '"' .. (v:gsub('[\\"]', "\\%0"):gsub("\n", "\\n")) .. '"'
+    elseif tv == "boolean" then
+        out[#out + 1] = v and "T" or "F"
+    elseif tv == "table" then
+        out[#out + 1] = "{"
+        local n = #v
+        for i = 1, n do packValue(v[i], out); out[#out + 1] = "," end
+        for k, x in pairs(v) do
+            local tk = type(k)
+            if not (tk == "number" and k >= 1 and k <= n and k % 1 == 0) then
+                if tk == "string" and k:match("^[%a_][%w_]*$") then out[#out + 1] = k .. "="
+                else out[#out + 1] = "["; packValue(k, out); out[#out + 1] = "]=" end
+                packValue(x, out)
+                out[#out + 1] = ","
+            end
+        end
+        if out[#out] == "," then out[#out] = "}" else out[#out + 1] = "}" end
+    end
+end
+
+function U.Pack(t)
+    local out = {}
+    packValue(t, out)
+    return table.concat(out)
+end
+
+local parseValue
+local function parseString(s, i)          -- s:sub(i, i) == '"'
+    local parts, j = {}, i + 1
+    while true do
+        local c = s:sub(j, j)
+        if c == '"' then return table.concat(parts), j + 1 end
+        if c == "" then error("unterminated string") end
+        if c == "\\" then
+            local e = s:sub(j + 1, j + 1)
+            parts[#parts + 1] = e == "n" and "\n" or e
+            j = j + 2
+        else
+            local k = s:find('[\\"]', j) or (#s + 1)
+            parts[#parts + 1] = s:sub(j, k - 1)
+            j = k
+        end
+    end
+end
+parseValue = function(s, i)
+    local c = s:sub(i, i)
+    if c == "{" then
+        local t, n = {}, 0
+        i = i + 1
+        while s:sub(i, i) ~= "}" do
+            if i > #s then error("unterminated table") end
+            local key
+            local id, j = s:match("^([%a_][%w_]*)=()", i)
+            if id then
+                key, i = id, j
+            elseif s:sub(i, i) == "[" then
+                key, i = parseValue(s, i + 1)
+                if s:sub(i, i + 1) ~= "]=" then error("bad key") end
+                i = i + 2
+            end
+            local v
+            v, i = parseValue(s, i)
+            if key == nil then n = n + 1; t[n] = v else t[key] = v end
+            if s:sub(i, i) == "," then i = i + 1 end
+        end
+        return t, i + 1
+    elseif c == '"' then
+        return parseString(s, i)
+    elseif c == "T" then return true, i + 1
+    elseif c == "F" then return false, i + 1
+    end
+    local tok, j = s:match("^([^,}%]]+)()", i)
+    local v = tok and tonumber(tok)
+    if not v then error("bad value at " .. i) end
+    return v, j
+end
+
+-- nil when the text is not a packed record
+function U.Unpack(s)
+    if type(s) ~= "string" then return nil end
+    local ok, v = pcall(parseValue, s, 1)
+    if ok and type(v) == "table" then return v end
+    return nil
+end
+
+-- A record as a table whether it is packed or not. Unpacked copies are kept until ClearUnpacked
+-- (the window clears them when it closes), so each record is decoded once per viewing.
+local unpacked = {}
+function U.Unpacked(v)
+    if type(v) ~= "string" then return v end
+    local t = unpacked[v]
+    if not t then
+        t = U.Unpack(v) or {}
+        unpacked[v] = t
+    end
+    return t
+end
+function U.ClearUnpacked() unpacked = {} end
 
 ---------------------------------------------------------------------------
 -- Tables

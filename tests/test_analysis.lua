@@ -5,8 +5,8 @@ package.path = ROOT .. "/tests/?.lua;" .. package.path
 local T = require("testlib")
 
 GetLocale = function() return "enUS" end
-local ns = T.loadModules(ROOT, { "Locale.lua", "Util.lua", "Analysis.lua" })
-local U, A = ns.U, ns.A
+local ns = T.loadModules(ROOT, { "Locale.lua", "Util.lua", "Analysis.lua", "Analysis_Domains.lua" })
+local U, A, AD = ns.U, ns.A, ns.AD
 local EN, ZH = ns.LOCALES.enUS, ns.LOCALES.zhCN
 local MIN = 60000
 local HOUR = 3600000
@@ -373,7 +373,8 @@ end)
 
 T.test("Locale: every key the code uses exists", function()
     local files = { "UI.lua", "UI_Overview.lua", "UI_Charts.lua", "UI_Insights.lua", "UI_Zones.lua",
-        "UI_Habits.lua", "UI_Alts.lua", "Main.lua", "Tracker.lua", "Analysis.lua" }
+        "UI_Habits.lua", "UI_Alts.lua", "Main.lua", "Tracker.lua", "Analysis.lua",
+        "UI_Table.lua", "UI_Rep.lua", "UI_Honor.lua", "UI_Prof.lua", "UI_Combat.lua", "UI_Gold.lua" }
     for _, f in ipairs(files) do
         local src = T.read(ROOT .. "/" .. f)
         for key in src:gmatch("[^%w_]L%.([%a_][%w_]*)") do
@@ -389,7 +390,11 @@ T.test("Locale: every key the code uses exists", function()
     for _, k in ipairs({ "n", "avg", "perDay", "levelsPer" }) do dynamic[#dynamic + 1] = "hS_" .. k end
     for _, k in ipairs(U.CONTEXTS) do dynamic[#dynamic + 1] = "ctx_" .. k end
     for _, k in ipairs({ "sources", "rested", "mount", "deaths" }) do dynamic[#dynamic + 1] = "hO_" .. k end
+    for _, k in ipairs({ "world", "city", "party", "raid", "pvp" }) do dynamic[#dynamic + 1] = "act_" .. k end
+    for _, k in ipairs({ "loot", "quest", "vendor", "ah", "mail", "trade", "trainer", "taxi", "other" }) do dynamic[#dynamic + 1] = "src_" .. k end
+    for _, k in ipairs({ "party", "raid", "pvp" }) do dynamic[#dynamic + 1] = "kind_" .. k end
     for _, k in ipairs(dynamic) do T.ok(EN[k] ~= nil, "missing dynamic key " .. k) end
+    T.eq(#EN.reactions, 8); T.eq(#ZH.reactions, 8)
 end)
 
 T.test("Route folds there-and-back detours but keeps real moves", function()
@@ -413,6 +418,83 @@ T.test("Small effects do not become findings", function()
     for _, s in ipairs(A.Findings(ctx, EN, ctx.db.maps)) do
         T.ok(not s:find("In a group"), "unexpected group finding: " .. s)
     end
+end)
+
+---------------------------------------------------------------------------
+-- domain analysis (Analysis_Domains.lua) and the helpers it uses
+---------------------------------------------------------------------------
+T.test("FmtMoney and DayNum", function()
+    T.eq(U.FmtMoney(0), "0c"); T.eq(U.FmtMoney(507), "5s 7c"); T.eq(U.FmtMoney(123456), "12g 34s")
+    T.eq(U.FmtMoney(1234567), "123g"); T.eq(U.FmtMoney(-250), "-2s 50c")
+    T.eq(U.FmtMoney(123456, ZH), "12金 34银")
+    T.eq(U.DayNum(19700101), 0); T.eq(U.DayNum(20240301) - U.DayNum(20240228), 2, "leap year")
+    T.eq(U.DayNum(20260101) - U.DayNum(20251231), 1)
+end)
+
+T.test("rates and estimates use the time played in the window", function()
+    local db = { day = { [20251130] = { t = 2 * HOUR }, [20251129] = { t = HOUR }, [20251101] = { t = 9 * HOUR } } }
+    local w = AD.Window({ db = db, today = 20251130 }, 14)
+    T.eq(w.t, 3 * HOUR, "days outside the window are left out")
+    T.eq(w.span, 14, "tracking started before the window")
+    local r = AD.Rate(600, w)
+    T.near(r.perHour, 200, 1e-9); T.near(r.perDay, 600 / 14, 1e-9)
+    local eta = AD.ETA(1000, r)
+    T.near(eta.ms, 5 * HOUR, 1); T.near(eta.days, 1000 / (600 / 14), 1e-9)
+    T.ok(AD.ETA(0, r).done); T.eq(AD.ETA(10, AD.Rate(0, w)), nil, "no estimate without gains")
+    T.eq(AD.Rate(5, { t = 10 * MIN, span = 1 }).perHour, nil, "too little play for a rate")
+end)
+
+T.test("PvP rank from cumulative rank points", function()
+    T.eq(AD.RankOf(0), 0); T.eq(AD.RankOf(749), 0); T.eq(AD.RankOf(750), 1)
+    T.eq(AD.RankOf(24750), 14); T.eq(AD.RankOf(99999), 14)
+    local h = AD.Honor({ db = { pvp = { rp = 2000 }, runs = {}, day = {} }, today = 20251130 })
+    T.eq(h.rank.n, 2); T.eq(h.rank.hi, 2700); T.near(h.rank.prog, (2000 - 1650) / (2700 - 1650), 1e-9)
+    T.eq(h.rank.legacy.n, 3); T.eq(h.rank.legacy.need, 700)
+    local top = AD.Honor({ db = { pvp = { rank = { v = 30000 } }, runs = {}, day = {} }, today = 20251130 })
+    T.eq(top.rank.n, 14); T.eq(top.rank.hi, nil); T.eq(top.rank.legacy, nil)
+end)
+
+T.test("profession step costs come from the played-time history", function()
+    local db = { day = {}, prof = { [164] = { n = "Blacksmithing", r = 160, mx = 225,
+        h = { { 1, 0 }, { 40, 2 * HOUR }, { 75, 5 * HOUR }, { 120, 9 * HOUR }, { 151, 15 * HOUR }, { 160, 16 * HOUR } } } } }
+    local res = AD.Professions({ db = db, today = 20251130 })
+    local e = res.list[1]
+    T.eq(e.step, 225); T.ok(e.legacy, "legacy profession")
+    T.eq(#e.costs, 2)
+    T.eq(e.costs[1].from, 1); T.eq(e.costs[1].to, 75); T.eq(e.costs[1].ms, 5 * HOUR)
+    T.eq(e.costs[2].from, 75); T.eq(e.costs[2].to, 150); T.eq(e.costs[2].ms, 10 * HOUR)
+end)
+
+T.test("instance split: boss fights out of combat time, the rest by state", function()
+    local runs = {
+        { i = 1, k = "party", s = 100, t = 40 * MIN, st = { dungeon = 20 * MIN, travel = 10 * MIN, idle = 6 * MIN, dead = 4 * MIN },
+          b = { { 7, 1, 3 * MIN }, { 8, 0, 2 * MIN } }, d = 2 },
+        { i = 1, k = "party", s = 200, t = MIN, st = { travel = MIN } },               -- too short
+        { i = 2, k = "pvp", s = 300, t = 20 * MIN, st = { combat = 10 * MIN } },        -- not an instance
+    }
+    local s = AD.InstanceSplit({ db = { runs = runs } }, 0, 1000)
+    T.eq(s.n, 1); T.eq(s.boss, 5 * MIN); T.eq(s.trash, 15 * MIN); T.eq(s.dead, 4 * MIN)
+    local inst = AD.Instances({ db = { runs = runs } })
+    T.eq(inst.n, 1); T.eq(inst.list[1].kills, 1); T.eq(inst.list[1].wipes, 1); T.eq(inst.list[1].fastest, 40 * MIN)
+end)
+
+T.test("packed records round-trip exactly", function()
+    local function same(a, b)
+        if type(a) ~= type(b) then return false end
+        if type(a) ~= "table" then return a == b end
+        for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+        for k in pairs(b) do if a[k] == nil then return false end end
+        return true
+    end
+    local rec = { t = 7200000, a = { world = 5, party = 6 }, rep = { [72] = 250, [-3] = -1 }, n = 'Onyxia\'s "Lair"\\\n',
+        b = { { 612, 1, 30000 }, { 7, 0 } }, f = 0.1 + 0.2, big = 1764500000123, yes = true, no = false, e = {},
+        mixed = { 1, 2, k = 3 }, ["not an id"] = 1, zh = "熔火之心" }
+    local packed = U.Pack(rec)
+    T.ok(type(packed) == "string" and not packed:find("\n"), "one line")
+    T.ok(same(rec, U.Unpack(packed)), "identical after unpacking: " .. packed)
+    T.eq(U.Unpack("{a=1"), nil); T.eq(U.Unpack("nonsense"), nil); T.eq(U.Unpack(nil), nil)
+    T.ok(U.Unpacked(packed) == U.Unpacked(packed), "decoded once")
+    T.ok(U.Unpacked(rec) == rec, "tables pass through")
 end)
 
 T.done("analysis/locale tests:")
