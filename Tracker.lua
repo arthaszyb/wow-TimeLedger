@@ -1,9 +1,12 @@
 -- Data collection.
 --
 -- Time: combat is timed exactly from PLAYER_REGEN_DISABLED/ENABLED and filed as
--- "combat" in the open world or "dungeon" inside an instance; the rest of each
--- sampling interval is filed under a snapshot of the state at sample time
--- (dead > AFK > flight > travel > idle). Everything is stored per character in
+-- "combat" in the open world; the rest of each sampling interval is filed under a
+-- snapshot of the state at sample time (dead > AFK > flight > travel > idle).
+-- Inside an instance (dungeon, raid, battleground) all time is "dungeon" except AFK
+-- and dead: the whole run is the leveling activity (data version 5; the instance
+-- run records in Ledger.lua keep the finer split). Inside an instance the zone is the
+-- instance itself, as map ID -instanceID. Everything is stored per character in
 -- TimeLedgerDB as integer milliseconds; a compact per-level summary of every
 -- character is mirrored into TimeLedgerAccountDB for the alt comparison.
 --
@@ -27,7 +30,7 @@ ns.T = T
 local floor, max, min = math.floor, math.max, math.min
 local Safe, SafeNum, SafeBool, Sub, Add = U.Safe, U.SafeNum, U.SafeBool, U.Sub, U.Add
 
-T.DB_VERSION = 4
+T.DB_VERSION = 5
 T.DEFAULT_INTERVAL = 60
 T.MIN_INTERVAL, T.MAX_INTERVAL = 1, 600
 local SESSION_GAP = 300      -- a login within 5 minutes of the last activity continues the session (/reload, disconnects)
@@ -71,7 +74,19 @@ local function CurrentContext()
     return "solo"
 end
 
+-- Inside an instance the zone is the instance (the map API often has no map there and would
+-- leave the time on the zone outside): key -instanceID, named after the instance.
+local function InstanceMap()
+    local inst = ns.D.InstanceNow()
+    if not (inst and inst.id and inst.id > 0) then return nil end
+    local key = -inst.id
+    if not db.maps[key] and inst.name and inst.name ~= "" then db.maps[key] = inst.name end
+    return key
+end
+
 local function CurrentMap()
+    local im = InstanceMap()
+    if im then return im end
     local m = SafeNum(C_Map and C_Map.GetBestMapForUnit, "player")
     if m then
         lastMap = m
@@ -107,6 +122,13 @@ end
 ---------------------------------------------------------------------------
 -- Time
 ---------------------------------------------------------------------------
+-- The category a slice of time gets in the level records: inside an instance everything
+-- but AFK and dead counts as the dungeon run
+function T.LevelState(st, inInst)
+    if inInst and st ~= "afk" and st ~= "dead" then return "dungeon" end
+    return st
+end
+
 local function Record(ms, lvOverride, combatMs)
     local lv = lvOverride or SafeNum(UnitLevel, "player")
     if not lv or lv < 1 then return end
@@ -123,7 +145,8 @@ local function Record(ms, lvOverride, combatMs)
     Add(Sub(rec, "cx"), ctx, ms)
 
     combatMs = min(combatMs or 0, ms)
-    local cst = ctx == "inst" and "dungeon" or "combat"
+    local inInst = ctx == "inst"
+    local cst = inInst and "dungeon" or "combat"
     if combatMs > 0 then
         Add(rec.s, cst, combatMs)
         Add(mx, cst, combatMs)
@@ -132,10 +155,11 @@ local function Record(ms, lvOverride, combatMs)
     local st
     if rest > 0 then
         st = CurrentState()
-        Add(rec.s, st, rest)
-        Add(mx, st, rest)
+        local lst = T.LevelState(st, inInst)
+        Add(rec.s, lst, rest)
+        Add(mx, lst, rest)
         local mounted = SafeBool(IsMounted)
-        if st == "travel" and mounted then Add(rec, "tm", rest) end
+        if lst == "travel" and mounted then Add(rec, "tm", rest) end
         if mounted and not db.mountLv then db.mountLv = lv end
     end
 
@@ -436,7 +460,7 @@ function T.OnTimePlayed(totalSec, levelSec)
     if checking then
         checking = false
         local t, p = 0, 0
-        for _, r in pairs(db.lv) do t = t + r.t; p = p + (r.p or 0) end
+        for _, r in pairs(ns.S.View(db).lv) do t = t + r.t; p = p + (r.p or 0) end
         local official = (totalSec or 0) * 1000
         ns.Print(string.format(ns.L.check, U.Fmt(official), U.Fmt(t + p), U.Fmt(official - t - p)))
     end
@@ -466,7 +490,8 @@ function T.UpdateAccount()
     c.hc = db.hc
     c.updated = Now()
     c.lv = {}
-    for lv, r in pairs(db.lv) do
+    ns.S.Invalidate()            -- called on level-up, logout and when the window opens: use fresh records
+    for lv, r in pairs(ns.S.View(db).lv) do
         if lv > 0 then
             c.lv[lv] = { t = r.t + (r.p or 0), r = r.t, e = U.EffOf(r.s), x = r.xp }
         end
@@ -476,11 +501,52 @@ end
 ---------------------------------------------------------------------------
 -- Setup
 ---------------------------------------------------------------------------
-local function Migrate()
-    local ver = db.ver or 1
+-- v5: up to v4 only combat inside an instance was "dungeon"; the rest of the time inside
+-- (travel, idle) was filed like time outside. The instance run records (v4) hold that time per
+-- run, so it is moved to "dungeon" in the level the run started at. A run that spanned a
+-- level-up moves its later part from the earlier level (totals per level stay exact).
+-- In the zone breakdown it is taken from the zones that have instance combat at that level.
+function T.MigrateDungeonTime(d)
+    if type(d.runs) ~= "table" or type(d.lv) ~= "table" then return end
+    for _, r in ipairs(d.runs) do
+        r = type(r) == "string" and U.Unpack(r) or r
+        local rec = type(r) == "table" and r.lv and d.lv[r.lv]
+        if rec and type(r.st) == "table" and rec.s then
+            for _, st in ipairs({ "travel", "idle", "taxi" }) do
+                local v = min(r.st[st] or 0, rec.s[st] or 0)
+                if v > 0 then
+                    rec.s[st] = rec.s[st] - v
+                    Add(rec.s, "dungeon", v)
+                    -- zones: the ones with instance combat first, most combat first
+                    local zones = {}
+                    for id, sm in pairs(rec.mx or {}) do
+                        if (sm.dungeon or 0) > 0 and (sm[st] or 0) > 0 then zones[#zones + 1] = id end
+                    end
+                    table.sort(zones, function(a, b) return rec.mx[a].dungeon > rec.mx[b].dungeon end)
+                    local left = v
+                    for _, id in ipairs(zones) do
+                        local sm = rec.mx[id]
+                        local take = min(left, sm[st])
+                        sm[st] = sm[st] - take
+                        Add(sm, "dungeon", take)
+                        left = left - take
+                        if left <= 0 then break end
+                    end
+                end
+            end
+            if rec.tm then rec.tm = min(rec.tm, rec.s.travel or 0) end
+        end
+    end
+end
+
+-- Upgrade records of any data version to the current one: ours at login, and records imported
+-- from another computer (Sync.lua)
+function T.MigrateData(d)
+    local ver = d.ver or 1
+    d.lv = d.lv or {}
     if ver < 2 then
         -- v1 kept pre-install time as a category and had safe-zone / loading categories
-        for _, rec in pairs(db.lv) do
+        for _, rec in pairs(d.lv) do
             local s = rec.s
             local p = s.prior or 0
             if p > 0 then
@@ -495,7 +561,8 @@ local function Migrate()
         end
     end
     -- v3 and v4 only add fields, created on first use (v4: see Ledger.lua)
-    db.ver = T.DB_VERSION
+    if ver < 5 then T.MigrateDungeonTime(d) end
+    d.ver = T.DB_VERSION
 end
 
 function T.Init()
@@ -507,7 +574,8 @@ function T.Init()
     db.heat = db.heat or {}
     db.sess = db.sess or {}
     if next(db.lv) == nil and not db.ver then db.ver = T.DB_VERSION end
-    Migrate()
+    T.MigrateData(db)
+    ns.S.DeviceID(db)
     adb.ver = adb.ver or 1
     adb.chars = adb.chars or {}
     db.hc = SafeBool(C_GameRules and C_GameRules.IsHardcoreActive) or nil
@@ -527,6 +595,7 @@ end
 function T.Reset()
     wipe(db.lv); wipe(db.maps); wipe(db.heat); wipe(db.sess)
     db.baselined, db.preLv, db.mountLv = nil, nil, nil
+    db.ext = nil                     -- records imported from other computers go too
     ns.D.Reset()
     session = nil
     StartSession()

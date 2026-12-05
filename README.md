@@ -24,9 +24,11 @@ The window has a row of topics at the top: **Leveling**, **Reputation**, **Honor
 - Milestones: hours played, in combat and on flights, and deaths.
 - Findings in plain words, for example which level was slowest compared with your trend and what the extra time was spent on, where your XP comes from, your best zone, and whether grouping pays off for you.
 
-**Zones** - your leveling route, and a sortable table of zones with time, effective share, XP per hour, deaths and level range.
+**Zones** - your leveling route (for each level the zone where you fought most, dungeons included), and a sortable table of zones with time, effective share, XP per hour, deaths and level range. Each dungeon counts as a zone of its own.
 
-**Habits** - a weekday-by-hour map of when you play, sessions, solo vs. group vs. instance, the effect of your mount, the rested bonus, and deaths with the average corpse-run time.
+**Dungeons** - the dungeons you ran while leveling: runs, typical and fastest time, deaths, boss kills and wipes, and the most recent runs.
+
+**Habits** - a weekday-by-hour map of when you play, sessions and play time per day, solo vs. group vs. instance, the effect of your mount, the rested bonus, and deaths with the average corpse-run time.
 
 **Alts** - every character that uses TimeLedger, with the average time per level in 10-level bands, plus a head-to-head with the character you have the most completed levels in common with.
 
@@ -42,7 +44,7 @@ Estimates in these topics use the last 14 days: what you gained divided by the t
 
 **Endgame**
 - *This week*: at max level, the week's time per activity (open world, cities and inns, dungeons, raids, battlegrounds) with what it was made of, the last 8 weeks side by side, and the time inside dungeons and raids split into boss fights, trash, travel, waiting and corpse runs. Weeks follow the game's weekly reset.
-- *Instances*: every dungeon and raid you entered (at any level) with runs, typical and fastest time, deaths per run, boss kills and wipes, and the most recent runs. Going back in within 15 minutes, after a wipe or a corpse run, continues the same run.
+- *Instances*: every dungeon and raid you entered at max level with runs, typical and fastest time, deaths per run, boss kills and wipes, and the most recent runs. Going back in within 15 minutes, after a wipe or a corpse run, continues the same run.
 
 **Gold** - gold now, net income over the last 7 days, per hour played and since tracking, where gold came from and where it went (loot, quests, vendors, auction house, mail, trade, trainers, flights), looted gold per hour by activity and the best zones for it, and the net of each of the last 14 days.
 
@@ -51,11 +53,13 @@ Estimates in these topics use the last 14 days: what you gained divided by the t
 | Command | What it does |
 | --- | --- |
 | `/tl` | Open or close the window (`/timeledger` also works) |
-| `/tl overview`, `charts`, `insights`, `zones`, `habits`, `alts` | Open a leveling page |
+| `/tl overview`, `charts`, `insights`, `zones`, `dungeons`, `habits`, `alts` | Open a leveling page |
 | `/tl rep`, `honor`, `prof`, `combat`, `gold` | Open a topic (`/tl week` and `/tl inst` open the endgame pages) |
+| `/tl sync` | Open the window for moving records between computers (`/tl export`, `/tl import` open it ready to export or import) |
+| `/tl import clear` | Remove the records imported from other computers (confirm with `/tl import clear confirm`) |
 | `/tl check` | Compare with the game's total played time (/played) |
 | `/tl interval <seconds>` | Recording interval, default 60, range 1-600 |
-| `/tl reset` | Delete this character's records (confirm with `/tl reset confirm`) |
+| `/tl reset` | Delete this character's records, imported ones included (confirm with `/tl reset confirm`) |
 | `/tl help` | List the commands |
 
 ## Categories
@@ -63,7 +67,7 @@ Estimates in these topics use the last 14 days: what you gained divided by the t
 | Category | Meaning |
 | --- | --- |
 | World combat | Time in combat in the open world, timed exactly from entering to leaving combat |
-| Dungeon | Time in combat inside an instance (dungeon, raid, battleground), timed the same way |
+| Dungeon | Time inside an instance (dungeon, raid, battleground) that is not AFK or dead: fighting, running between pulls, waiting |
 | Travel | Moving, including walking around a city |
 | Flight | On a flight path |
 | Idle | Online but not moving: talking to NPCs, browsing the auction house, crafting |
@@ -72,7 +76,7 @@ Estimates in these topics use the last 14 days: what you gained divided by the t
 
 **Effective leveling time** = world combat + dungeon + travel + flight.
 
-Only combat is split by where it happens; travel, idle and the other categories include time spent inside instances. Levels recorded before version 1.62.0 file all combat, including instances, under world combat.
+Since version 2.1.0 a level's Dungeon time is all the time it spent in instances (except AFK and dead), so it matches the length of the runs on the Dungeons page; travel, idle and flight are time outside instances. Levels recorded with 2.0.0 are converted on the first login with 2.1.0, using the dungeon runs 2.0.0 recorded (see the changelog). Levels recorded with 1.62.0 up to 2.0.0 without a run (versions before 2.0.0 did not record runs) count only combat inside instances as Dungeon, and levels recorded before 1.62.0 file all combat, including instances, under world combat. The Endgame topic keeps the finer split inside instances (boss fights, trash, travel, waiting, corpse runs).
 
 ## Good to know
 
@@ -82,10 +86,21 @@ Only combat is split by where it happens; travel, idle and the other categories 
 - Apart from combat, time is recorded once a minute by default and filed under what you were doing at that moment. Over many minutes this gives accurate shares; a single short level can be off by several percent, which is why the category chart averages neighbouring levels.
 - The estimate of the time to max level extrapolates your recent levels. It is played time, and it gets better the more levels you complete.
 - Records are saved on logout or `/reload`; if the game crashes, that session's records are lost.
-- Data is kept per character; a compact summary of each character is shared across your account for the Alts tab.
+- Data is kept per character and per computer (the game saves addon data on the computer you play on); a compact summary of each character is shared across your account for the Alts tab. To see one character's records from several computers in one place, see below.
 - **Reputation, honor, professions, instances and gold are recorded from version 2.0.0 on**; what you already had at that point is the starting point, not a gain. Gold is filed under the window that was open when it changed: repairs count as vendors, auction sales arrive by mail. Profession gold covers training, recipes and supplies bought from vendors; gathered materials and auction house trades are not included.
 - A reputation under a collapsed header in the reputation panel is picked up once you expand it (or watch it); gains before that are not recorded.
 - **Resource use**: everything is driven by game events. Bursts of events (reputation, skills, currencies, gold) trigger at most one short scan every 2 seconds, and nothing reads the combat log, bags, loot messages or the auction house. Nothing you have recorded is ever deleted automatically: finished days, weeks and instance runs are packed into one compact line each, so a heavy year of play at max level (every day, about 1,100 dungeons, raids and battlegrounds) adds about 0.5 MB to the character's saved file, a typical year 0.1-0.2 MB.
+
+## Playing on several computers
+
+The game keeps addon data on the computer you play on, so each computer only knows the time played on it. The **Sync** button in the window's title bar (or `/tl sync`) moves a character's records between computers as text you copy and paste:
+
+1. On the computer you just played on: **Export**, then copy the selected text (Ctrl+C) and get it to the other computer (a message to yourself, a shared file, a note).
+2. On the other computer, logged in with the same character: **Import**, paste (Ctrl+V), **Import now**.
+
+Every page then shows the records of both computers together. Each computer's records are kept as their own part: importing never changes this computer's own records, a part is only replaced by a newer export of the same computer, and importing the same text twice changes nothing. An export also carries the parts this computer imported, so a third computer gets everything from one export. Time played before the addon was installed on each computer is counted once.
+
+The text is plain letters and digits, typically 20,000-50,000 characters; a long history at max level can reach a few hundred thousand, and pasting that may take the game a few seconds. It contains only this character's TimeLedger records. Copying the saved file (`WTF\Account\<account>\<realm>\<character>\SavedVariables\TimeLedger.lua`) from one computer to another replaces the records there instead of combining them.
 
 ## Preview
 

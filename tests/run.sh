@@ -11,6 +11,8 @@ echo "== unit tests"
 lua5.1 tests/test_analysis.lua "$ROOT"
 echo "== simulation tests"
 lua5.1 tests/test_tracker.lua "$ROOT"
+echo "== sync tests"
+lua5.1 tests/test_sync.lua "$ROOT"
 if [ "$1" != "--no-render" ]; then
     [ -z "$NODE_PATH" ] && NODE_PATH=$(npm root -g 2>/dev/null) && export NODE_PATH
     echo "== simulator self-test"

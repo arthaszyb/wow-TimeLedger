@@ -162,7 +162,8 @@ function UI.Ctx()
     if ctx then return ctx end
     local db, adb = ns.T.DB()
     ctx = {
-        db = db, adb = adb, cur = ns.T.CurLevel(), maxLevel = ns.T.MaxLevel(),
+        -- this computer's records merged with those imported from other computers (Sync.lua)
+        db = ns.S.View(db), adb = adb, cur = ns.T.CurLevel(), maxLevel = ns.T.MaxLevel(),
         now = U.SafeNum(time) or 0, key = ns.T.CharKey(), xp = U.SafeNum(UnitXP, "player"),
         today = ns.D.DayKey(), week = ns.D.WeekKey(),
     }
@@ -179,7 +180,8 @@ function UI.Get(key)
         elseif key == "rep" then c.rep = ns.AD.Reputation(c)
         elseif key == "honor" then c.honor = ns.AD.Honor(c)
         elseif key == "prof" then c.prof = ns.AD.Professions(c)
-        elseif key == "inst" then c.inst = ns.AD.Instances(c)
+        elseif key == "inst" then c.inst = ns.AD.Instances(c, "endgame")
+        elseif key == "lvinst" then c.lvinst = ns.AD.Instances(c, "level")
         elseif key == "gold" then c.gold = ns.AD.Gold(c)
         end
     end
@@ -187,14 +189,12 @@ function UI.Get(key)
 end
 
 function UI.MapName(id)
-    local db = ns.T.DB()
-    return (db.maps[id]) or L.unknown
+    return (UI.Ctx().db.maps[id]) or L.unknown
 end
 
 function UI.LevelLabel(key)
     if key == -1 then
-        local db = ns.T.DB()
-        return L.lv .. "1-" .. ((db.preLv or 2) - 1)
+        return L.lv .. "1-" .. ((UI.Ctx().db.preLv or 2) - 1)
     end
     return L.lv .. key
 end
@@ -208,7 +208,7 @@ end
 -- Tooltip for one level, used by the list, the charts and the insights
 ---------------------------------------------------------------------------
 function UI.LevelTip(owner)
-    local db = ns.T.DB()
+    local db = UI.Ctx().db
     local lv = owner.key
     local rec = lv and db.lv[lv]
     if not rec then return end
@@ -388,6 +388,21 @@ function UI.Build()
     title:SetText(L.title)
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -5, -5)
+    -- export / import between computers, left of the close button
+    local sync = CreateFrame("Button", nil, f)
+    sync.label = UI.Text(sync, "GameFontNormalSmall", "CENTER")
+    sync.label:SetText(L.syncButton)
+    local sw = max(56, floor(sync.label:GetStringWidth() + 16))
+    sync:SetSize(sw, 18)
+    sync.label:SetWidth(sw)
+    sync.label:SetPoint("CENTER", 0, 1)
+    sync:SetPoint("TOPRIGHT", -40, -10 - UI.PAD_TOP)
+    sync.bg = UI.Shade(sync, 0.08, "BACKGROUND")
+    sync.bg:SetAllPoints(sync)
+    sync:SetHighlightTexture(UI.WHITE)
+    sync:GetHighlightTexture():SetVertexColor(UI.SHADE[1], UI.SHADE[2], UI.SHADE[3], 0.12)
+    sync:SetScript("OnClick", function() UI.ShowSync() end)
+    W.sync = sync
 
     local x = max(104, floor(title:GetStringWidth() + 26))   -- topic tabs start after the title
     for _, t in ipairs(topics) do

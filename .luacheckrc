@@ -24,7 +24,7 @@ read_globals = {
     -- domain ledgers
     "IsResting", "C_DateAndTime", "C_Reputation", "C_SkillInfo", "C_CurrencyInfo", "GetPVPLifetimeStats",
     "GetMaxBattlefieldID", "GetBattlefieldStatus", "GetBattlefieldTimeWaited", "GetBattlefieldWinner",
-    "UnitFactionGroup", "GetInstanceInfo", "GetMoney", "FACTION_STANDING_LABEL1", "FACTION_STANDING_LABEL2",
+    "UnitFactionGroup", "GetInstanceInfo", "GetMoney", "GetServerTime", "ChatFontNormal", "IsControlKeyDown", "FACTION_STANDING_LABEL1", "FACTION_STANDING_LABEL2",
     "FACTION_STANDING_LABEL3", "FACTION_STANDING_LABEL4", "FACTION_STANDING_LABEL5", "FACTION_STANDING_LABEL6",
     "FACTION_STANDING_LABEL7", "FACTION_STANDING_LABEL8",
 }

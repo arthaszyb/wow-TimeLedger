@@ -505,6 +505,7 @@ end
 ---------------------------------------------------------------------------
 -- Instance runs and boss encounters
 ---------------------------------------------------------------------------
+-- The instance the player is in: { name, kind = party|raid|pvp, df = difficulty, id = instance ID }, or nil
 local function InstanceNow()
     local inInst, kind = Safe(IsInInstance)
     if not (inInst and kind and kind ~= "none") then return nil end
@@ -513,6 +514,8 @@ local function InstanceNow()
     local k = (kind == "raid" and "raid") or ((kind == "pvp" or kind == "arena") and "pvp") or "party"
     return { name = type(r[1]) == "string" and r[1] or nil, kind = k, df = Num(r[3]), id = Num(r[8]) or Num(r[1]) }
 end
+
+D.InstanceNow = InstanceNow
 
 local function CloseRun(now)
     if not run then return end

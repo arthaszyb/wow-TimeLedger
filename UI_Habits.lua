@@ -13,7 +13,7 @@ local DAY_ORDER = { 1, 2, 3, 4, 5, 6, 0 }
 
 local function CellTip(cell)
     if not cell.idx then return end
-    local db = ns.T.DB()
+    local db = UI.Ctx().db
     local c = db.heat[cell.idx]
     local day = L.days[floor(cell.idx / 24) + 1]
     local hour = cell.idx % 24
@@ -87,6 +87,7 @@ local function Build(page)
         local name, val = Pair(page, 16, -216 - (i - 1) * 17, 200, 110)
         name:SetText(L["hS_" .. key])
         V.sess[key] = val
+        if key == "perDay" then V.perDayName = name end
     end
     -- solo / group / instance
     local hc = UI.Text(page, "GameFontNormal"); hc:SetPoint("TOPLEFT", 364, -196); hc:SetText(L.hContexts)
@@ -150,6 +151,7 @@ local function Refresh()
     V.sess.n:SetText(tostring(s.n))
     V.sess.avg:SetText(s.avg and U.Fmt(s.avg) or "-")
     V.sess.perDay:SetText(s.perDay and U.Fmt(s.perDay) or "-")
+    V.perDayName:SetText(format(L.hS_perDaySpan, s.span or A.PER_DAY_WINDOW))
     V.sess.levelsPer:SetText(s.levelsPer and format("%.1f", s.levelsPer) or "-")
 
     local ctxs = A.Contexts(tot)

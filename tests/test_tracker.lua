@@ -92,25 +92,46 @@ T.test("combat is timed exactly from the combat events", function()
     NoErrors()
 end)
 
-T.test("combat inside an instance is filed as dungeon, open-world combat as combat", function()
-    Fresh({ level = 20, mapID = 40, mapNames = { [40] = "Westfall", [41] = "Deadmines" } })
-    WOW.advance(30)
+T.test("all time inside an instance is filed as dungeon (but AFK and dead), open-world combat as combat", function()
+    Fresh({ level = 20, mapID = 40, mapNames = { [40] = "Westfall" } })
+    WOW.advance(30)                         -- samples come every 60 s from login
     WOW.fire("PLAYER_REGEN_DISABLED"); S.combat = true
     WOW.advance(25)
     WOW.fire("PLAYER_REGEN_ENABLED"); S.combat = false
-    WOW.advance(60)
-    S.inInstance, S.instanceType, S.inGroup, S.mapID = true, "party", true, 41
-    WOW.advance(30)
+    WOW.advance(60)                         -- t = 115
+    WOW.fire("PLAYER_LEAVING_WORLD")        -- the loading screen into the instance
+    -- the map API has no map inside (like the classic client): the instance is its own zone anyway
+    S.inInstance, S.instanceType, S.inGroup, S.mapID = true, "party", true, nil
+    S.instance = { name = "Deadmines", id = 36 }
+    WOW.advance(5)
+    WOW.fire("PLAYER_ENTERING_WORLD", false, false)
+    local idleOutside = Rec(20).s.idle
+    WOW.advance(60)                                                   -- idle inside
     WOW.fire("PLAYER_REGEN_DISABLED"); S.combat = true
     WOW.advance(40)
     WOW.fire("PLAYER_REGEN_ENABLED"); S.combat = false
-    WOW.advance(60)
+    WOW.advance(20)                                                   -- t = 240
+    S.moving = true; WOW.advance(60); S.moving = false                 -- running between packs
+    S.afk = true; WOW.advance(60); S.afk = false
+    S.dead = true; WOW.fire("PLAYER_DEAD"); WOW.advance(60); S.dead = false
+    WOW.advance(60)                                                   -- t = 480
     local r = Rec(20)
     T.near(r.s.combat, 25 * SEC, 1.5 * SEC, "open-world combat")
-    T.near(r.s.dungeon, 40 * SEC, 1.5 * SEC, "instance combat")
-    T.near(r.mx[41].dungeon, 40 * SEC, 1.5 * SEC, "instance combat on the instance map")
-    T.eq(r.mx[41].combat, nil, "no open-world combat on the instance map")
-    T.near(WOW.ns.U.EffOf(r.s) - (r.s.travel or 0) - (r.s.taxi or 0), 65 * SEC, 3 * SEC, "both count as effective")
+    T.near(r.s.dungeon, 240 * SEC, 2 * SEC, "idle, combat and travel inside")
+    T.near(r.s.afk, 60 * SEC, 1.5 * SEC, "AFK inside stays AFK")
+    T.near(r.s.dead, 60 * SEC, 1.5 * SEC, "dead inside stays dead")
+    T.eq(r.s.idle, idleOutside, "no idle inside")
+    T.eq(r.s.travel, nil, "no travel inside")
+    T.eq(TimeLedgerDB.maps[-36], "Deadmines", "the instance is a zone")
+    T.near(r.mx[-36].dungeon, 240 * SEC, 2 * SEC, "dungeon time on the instance zone")
+    T.eq(r.mx[-36].combat, nil, "no open-world combat on the instance zone")
+    T.eq(r.mx[40].dungeon, nil, "nothing left on the zone outside")
+    T.eq(r.dm[-36], 1, "death on the instance zone")
+    -- the run keeps the finer split
+    local run = TimeLedgerDB.runs[#TimeLedgerDB.runs]
+    T.near(run.st.dungeon, 40 * SEC, 1.5 * SEC, "run: combat")
+    T.near(run.st.travel, 60 * SEC, 1.5 * SEC, "run: travel")
+    T.near(run.st.idle, 140 * SEC, 1.5 * SEC, "run: idle")
     CheckInvariants(TimeLedgerDB)
     NoErrors()
 end)
@@ -134,8 +155,8 @@ T.test("taxi, AFK, dead, group, instance and mount are filed correctly", functio
     S.afk = true; WOW.advance(120); S.afk = false
     S.dead = true; WOW.fire("PLAYER_DEAD"); WOW.advance(120); S.dead = false
     S.inGroup = true; WOW.advance(120)
-    S.inInstance, S.instanceType, S.mapID = true, "party", 41; WOW.advance(120)
-    S.inInstance, S.instanceType, S.inGroup, S.mapID = false, nil, false, 40
+    S.inInstance, S.instanceType, S.mapID, S.instance = true, "party", 41, { name = "Deadmines", id = 36 }; WOW.advance(120)
+    S.inInstance, S.instanceType, S.inGroup, S.mapID, S.instance = false, nil, false, 40, nil
     S.mounted, S.moving = true, true; WOW.advance(120); S.mounted, S.moving = false, false
     WOW.advance(60)
     local r = Rec(12)
@@ -145,10 +166,11 @@ T.test("taxi, AFK, dead, group, instance and mount are filed correctly", functio
     T.eq(r.d, 1); T.eq(r.dm[40], 1)
     T.near(r.cx.group, 120 * SEC, 61 * SEC, "group")
     T.near(r.cx.inst, 120 * SEC, 61 * SEC, "instance")
-    T.ok((r.m[41] or 0) > 0, "instance map recorded")
+    T.ok((r.m[-36] or 0) > 0, "instance recorded as a zone")
+    T.eq(r.m[41], nil, "not under the map the map API reported")
     T.near(r.tm, 120 * SEC, 61 * SEC, "mounted travel")
     T.eq(TimeLedgerDB.mountLv, 12)
-    T.eq(TimeLedgerDB.maps[41], "Deadmines")
+    T.eq(TimeLedgerDB.maps[-36], "Deadmines")
     CheckInvariants(TimeLedgerDB)
     NoErrors()
 end)
@@ -288,16 +310,46 @@ T.test("restricted (secret) values never break recording", function()
     NoErrors()
 end)
 
+T.test("v4 data: time inside recorded runs moves to dungeon in the run's level (v5)", function()
+    local M = 60 * SEC
+    local ns = {}
+    assert(loadfile(ROOT .. "/Util.lua"))("TimeLedger", ns)
+    local run = ns.U.Pack({ i = 109, n = "Temple", k = "party", lv = 53, s = 1000, e = 7000, t = 94 * M,
+        st = { dungeon = 43 * M, travel = 17 * M, idle = 26 * M, afk = 7 * M, dead = 1 * M } })
+    local v4 = { ver = 4, baselined = true, preLv = 42, maps = { [51] = "Swamp", [1657] = "Darnassus" },
+        runs = { run },
+        lv = { [53] = { t = 300 * M, p = 0, tm = 30 * M,
+            s = { combat = 20 * M, dungeon = 43 * M, travel = 40 * M, idle = 150 * M, afk = 40 * M, dead = 7 * M },
+            m = { [51] = 130 * M, [1657] = 170 * M },
+            mx = { [51] = { combat = 20 * M, dungeon = 43 * M, travel = 30 * M, idle = 30 * M, dead = 7 * M },
+                   [1657] = { travel = 10 * M, idle = 120 * M, afk = 40 * M } } } } }
+    Fresh({ level = 54 }, v4)
+    local r = Rec(53)
+    T.eq(TimeLedgerDB.ver, 5)
+    T.eq(r.s.dungeon, (43 + 17 + 26) * M, "the run's travel and idle are now dungeon")
+    T.eq(r.s.travel, 23 * M); T.eq(r.s.idle, 124 * M)
+    T.eq(r.s.afk, 40 * M, "AFK stays"); T.eq(r.s.dead, 7 * M, "dead stays")
+    T.eq(r.mx[51].dungeon, (43 + 17 + 26) * M, "taken from the zone with the instance combat")
+    T.eq(r.mx[51].travel, 13 * M); T.eq(r.mx[51].idle, 4 * M)
+    T.eq(r.mx[1657].idle, 120 * M, "the city is untouched")
+    T.eq(r.tm, 23 * M, "mounted travel never exceeds travel")
+    CheckInvariants(TimeLedgerDB)
+    -- runs once only
+    WOW.logout(); WOW.reset(); WOW.login(ROOT .. "/TimeLedger.toc")
+    T.eq(Rec(53).s.dungeon, (43 + 17 + 26) * M)
+    NoErrors()
+end)
+
 T.test("data from 0.1 (v1) and 0.3 (v2) is upgraded and shown", function()
     local v1 = { lv = { [3] = { t = 600000, s = { combat = 200000, safe = 100000, load = 50000, prior = 150000, travel = 100000 }, m = { [1] = 600000 } } }, maps = {} }
     Fresh({ level = 4 }, v1)
     local r = Rec(3)
-    T.eq(TimeLedgerDB.ver, 4)
+    T.eq(TimeLedgerDB.ver, 5)
     T.eq(r.p, 150000); T.eq(r.t, 450000); T.eq(r.s.idle, 150000); T.eq(r.s.safe, nil); T.eq(r.s.prior, nil)
     local v2 = { ver = 2, baselined = true, preLv = 3, maps = { [1] = "Zone" }, interval = 30,
         lv = { [-1] = { t = 0, p = 500000, s = {}, m = {} }, [3] = { t = 600000, p = 1000, s = { combat = 600000 }, m = { [1] = 600000 } } } }
     Fresh({ level = 4 }, v2)
-    T.eq(TimeLedgerDB.ver, 4)
+    T.eq(TimeLedgerDB.ver, 5)
     for _, tab in ipairs({ "overview", "charts", "insights", "zones", "habits", "alts" }) do SlashCmdList.TIMELEDGER(tab) end
     WOW.advance(65)
     T.near(Rec(4).t, 60 * SEC, 31 * SEC, "interval 30 kept")
@@ -545,6 +597,50 @@ T.test("dungeon runs: boss fights, wipes, deaths; a corpse run continues the run
     NoErrors()
 end)
 
+-- visible texts of the main window
+local function VisibleTexts()
+    local out = {}
+    for _, f in ipairs(WOW.frames) do
+        if f:IsVisible() then
+            for _, r in ipairs(f._regions) do
+                if r._kind == "FontString" and r:IsVisible() and r._text ~= "" then out[#out + 1] = r._text end
+            end
+        end
+    end
+    return table.concat(out, "\n")
+end
+
+T.test("a dungeon while leveling stays in the Leveling topic, not in Endgame", function()
+    Fresh({ level = 53, mapID = 51, mapNames = { [51] = "Swamp of Sorrows" } })
+    WOW.advance(5)
+    WOW.fire("PLAYER_LEAVING_WORLD")
+    S.inInstance, S.instanceType, S.instance, S.mapID = true, "party", { name = "Sunken Temple", id = 109 }, nil
+    WOW.fire("PLAYER_ENTERING_WORLD", false, false)
+    WOW.fire("PLAYER_REGEN_DISABLED"); S.combat = true
+    WOW.advance(600)
+    WOW.fire("PLAYER_REGEN_ENABLED"); S.combat = false
+    WOW.advance(1200)                                       -- waiting, looting, running
+    WOW.fire("PLAYER_LEAVING_WORLD")
+    S.inInstance, S.instanceType, S.instance, S.mapID = false, nil, nil, 51
+    WOW.fire("PLAYER_ENTERING_WORLD", false, false)
+    WOW.advance(60)
+    local UI = WOW.ns.UI
+    SlashCmdList.TIMELEDGER("week")
+    T.eq(UI.Get("inst").n, 0, "no endgame runs")
+    T.eq(UI.Get("lvinst").n, 1, "one leveling run")
+    local txt = VisibleTexts()
+    T.ok(not txt:find(WOW.ns.L.wInst, 1, true), "no instance summary on the week page below max level")
+    T.ok(txt:find(WOW.ns.L.wNotMax, 1, true), "the note explains where the time is")
+    SlashCmdList.TIMELEDGER("inst")
+    T.ok(VisibleTexts():find(WOW.ns.L.iNone, 1, true), "endgame instances page is empty")
+    SlashCmdList.TIMELEDGER("dungeons")
+    T.ok(VisibleTexts():find("Sunken Temple", 1, true), "the run is on the leveling page")
+    local r = Rec(53)
+    T.near(r.s.dungeon, 1800 * SEC, 61 * SEC, "the whole run is dungeon time in the level")
+    T.near(r.m[-109], 1800 * SEC, 61 * SEC, "and the instance is a zone of the level")
+    NoErrors()
+end)
+
 T.test("gold: each change is filed under the window that is or just was open", function()
     Fresh({ level = 20, mapID = 52, money = 10000 })
     WOW.advance(5)
@@ -694,7 +790,7 @@ end)
 -- UI: click and hover everything on every tab, both languages, rich and empty data
 ---------------------------------------------------------------------------
 local function Exercise()
-    for _, tab in ipairs({ "overview", "charts", "insights", "zones", "habits", "alts", "rep", "honor", "prof", "week", "inst", "gold" }) do
+    for _, tab in ipairs({ "overview", "charts", "insights", "zones", "habits", "alts", "dungeons", "rep", "honor", "prof", "week", "inst", "gold" }) do
         SlashCmdList.TIMELEDGER(tab)
         local main = TimeLedgerFrame
         for _ = 1, 3 do WOW.runScript(main, "OnMouseWheel", -1) end

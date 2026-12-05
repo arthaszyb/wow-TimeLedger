@@ -304,13 +304,22 @@ local function Kills(r)
 end
 AD.Kills = Kills
 
--- Time inside dungeons and raids that started in [from, to): boss fights, other combat (trash),
--- and the rest by state
+-- Runs belong to the leveling journey when they started below max level, else to the endgame
+function AD.InScope(r, ctx, scope)
+    if not scope then return true end
+    local endgame = (r.lv or 0) >= (ctx.maxLevel or 60)
+    if scope == "endgame" then return endgame end
+    return not endgame
+end
+
+-- Time inside dungeons and raids at max level that started in [from, to): boss fights, other
+-- combat (trash), and the rest by state
 function AD.InstanceSplit(ctx, from, to)
     local s = { n = 0, t = 0, boss = 0, trash = 0, travel = 0, idle = 0, afk = 0, dead = 0, taxi = 0 }
     for _, r in ipairs(ctx.db.runs or {}) do
         r = Rec(r)
-        if r.k ~= "pvp" and r.s and r.t and r.s >= (from or 0) and r.s < (to or math.huge) and r.t >= AD.MIN_RUN_MS then
+        if r.k ~= "pvp" and r.s and r.t and r.s >= (from or 0) and r.s < (to or math.huge) and r.t >= AD.MIN_RUN_MS
+            and AD.InScope(r, ctx, "endgame") then
             s.n, s.t = s.n + 1, s.t + r.t
             local boss = 0
             for _, b in ipairs(r.b or {}) do boss = boss + (b[3] or 0) end
@@ -325,11 +334,12 @@ function AD.InstanceSplit(ctx, from, to)
     return s
 end
 
-function AD.Instances(ctx)
+-- Dungeon and raid runs per instance and the latest runs; scope "level" or "endgame" (nil: all)
+function AD.Instances(ctx, scope)
     local by, recent = {}, {}
     for _, r in ipairs(ctx.db.runs or {}) do
         r = Rec(r)
-        if r.k ~= "pvp" and (r.t or 0) >= AD.MIN_RUN_MS then
+        if r.k ~= "pvp" and (r.t or 0) >= AD.MIN_RUN_MS and AD.InScope(r, ctx, scope) then
             recent[#recent + 1] = r
             local e = by[r.i]
             if not e then

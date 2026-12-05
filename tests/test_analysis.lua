@@ -194,6 +194,25 @@ T.test("ETA converts to days from the last 14 days of sessions", function()
     T.near(eta.days, eta.point / (2 * HOUR), 1e-6)
 end)
 
+T.test("Play time per day counts only the days since recording started", function()
+    local now = 2000000000
+    local ctx = Ctx(10, 29, 30 * MIN, 1.0, 30, { maxLevel = 40, now = now })
+    -- recording started 5 days ago: 3 hours on each of those days
+    for d = 1, 5 do ctx.db.sess[d] = { s = now - d * 86400 + 3600, e = now - d * 86400 + 3600 + 3 * 3600, t = 3 * HOUR } end
+    local s = A.Sessions(ctx)
+    T.near(s.perDay, 15 * HOUR / ((5 * 86400 - 3600) / 86400), 1, "15 h over the 4.96 days since the first session")
+    T.eq(s.span, 5)
+    -- a first evening counts as one day, not as a fraction of one
+    ctx.db.sess = { { s = now - 2 * 3600, e = now, t = 2 * HOUR } }
+    s = A.Sessions(ctx)
+    T.near(s.perDay, 2 * HOUR, 1); T.eq(s.span, 1)
+    -- longer history: the 14-day window
+    ctx.db.sess = { { s = now - 40 * 86400, e = now - 40 * 86400 + 3600, t = HOUR } }
+    for d = 1, 7 do ctx.db.sess[#ctx.db.sess + 1] = { s = now - d * 86400, e = now - d * 86400 + 4 * 3600, t = 4 * HOUR } end
+    s = A.Sessions(ctx)
+    T.near(s.perDay, 28 * HOUR / 14, 1); T.eq(s.span, 14)
+end)
+
 ---------------------------------------------------------------------------
 -- A4 records, milestones; A5 route; A6 composition
 ---------------------------------------------------------------------------
@@ -374,7 +393,7 @@ end)
 T.test("Locale: every key the code uses exists", function()
     local files = { "UI.lua", "UI_Overview.lua", "UI_Charts.lua", "UI_Insights.lua", "UI_Zones.lua",
         "UI_Habits.lua", "UI_Alts.lua", "Main.lua", "Tracker.lua", "Analysis.lua",
-        "UI_Table.lua", "UI_Rep.lua", "UI_Honor.lua", "UI_Prof.lua", "UI_Combat.lua", "UI_Gold.lua" }
+        "UI_Table.lua", "UI_Rep.lua", "UI_Honor.lua", "UI_Prof.lua", "UI_Combat.lua", "UI_Gold.lua", "UI_Sync.lua", "Sync.lua" }
     for _, f in ipairs(files) do
         local src = T.read(ROOT .. "/" .. f)
         for key in src:gmatch("[^%w_]L%.([%a_][%w_]*)") do
@@ -393,6 +412,7 @@ T.test("Locale: every key the code uses exists", function()
     for _, k in ipairs({ "world", "city", "party", "raid", "pvp" }) do dynamic[#dynamic + 1] = "act_" .. k end
     for _, k in ipairs({ "loot", "quest", "vendor", "ah", "mail", "trade", "trainer", "taxi", "other" }) do dynamic[#dynamic + 1] = "src_" .. k end
     for _, k in ipairs({ "party", "raid", "pvp" }) do dynamic[#dynamic + 1] = "kind_" .. k end
+    for _, k in ipairs({ "notours", "broken", "newer", "char", "self" }) do dynamic[#dynamic + 1] = "syncErr_" .. k end
     for _, k in ipairs(dynamic) do T.ok(EN[k] ~= nil, "missing dynamic key " .. k) end
     T.eq(#EN.reactions, 8); T.eq(#ZH.reactions, 8)
 end)
@@ -407,6 +427,26 @@ T.test("Route folds there-and-back detours but keeps real moves", function()
     T.eq(segs[2].map, 102); T.eq(segs[2].from, 14); T.eq(segs[2].to, 14)
     T.eq(segs[3].map, 101); T.eq(segs[3].from, 15); T.eq(segs[3].to, 16)
     T.eq(segs[4].map, 102)
+end)
+
+T.test("Route follows where you fought, not where you stood (cities, AFK)", function()
+    local ctx = Ctx(52, 54, 60 * MIN, 1.0)
+    local city, swamp, azshara, temple = 1657, 51, 16, -109
+    -- Lv 53: hours idle in a city, the fighting in Azshara, the swamp and a dungeon
+    ctx.db.lv[53].m = { [city] = 134 * MIN, [swamp] = 15 * MIN, [azshara] = 86 * MIN, [temple] = 94 * MIN }
+    ctx.db.lv[53].mx = {
+        [city] = { idle = 80 * MIN, afk = 50 * MIN, travel = 4 * MIN },
+        [swamp] = { combat = 5 * MIN, travel = 10 * MIN },
+        [azshara] = { combat = 30 * MIN, travel = 40 * MIN, idle = 16 * MIN },
+        [temple] = { dungeon = 86 * MIN, afk = 7 * MIN, dead = 1 * MIN },
+    }
+    ctx.db.lv[52].m = { [azshara] = 60 * MIN }
+    ctx.db.lv[52].mx = { [azshara] = { combat = 30 * MIN, travel = 30 * MIN } }
+    ctx.db.lv[54].m = { [city] = 50 * MIN, [azshara] = 10 * MIN }   -- recorded before 1.61.0: time per zone only
+    local segs = A.Route(ctx)
+    T.eq(segs[1].map, azshara); T.eq(segs[1].from, 52); T.eq(segs[1].to, 52)
+    T.eq(segs[2].map, temple, "the dungeon run had the most fighting at 53")
+    T.eq(segs[3].map, city, "without a breakdown the time per zone decides")
 end)
 
 T.test("Small effects do not become findings", function()
@@ -467,15 +507,20 @@ end)
 
 T.test("instance split: boss fights out of combat time, the rest by state", function()
     local runs = {
-        { i = 1, k = "party", s = 100, t = 40 * MIN, st = { dungeon = 20 * MIN, travel = 10 * MIN, idle = 6 * MIN, dead = 4 * MIN },
+        { i = 1, k = "party", lv = 60, s = 100, t = 40 * MIN, st = { dungeon = 20 * MIN, travel = 10 * MIN, idle = 6 * MIN, dead = 4 * MIN },
           b = { { 7, 1, 3 * MIN }, { 8, 0, 2 * MIN } }, d = 2 },
-        { i = 1, k = "party", s = 200, t = MIN, st = { travel = MIN } },               -- too short
-        { i = 2, k = "pvp", s = 300, t = 20 * MIN, st = { combat = 10 * MIN } },        -- not an instance
+        { i = 1, k = "party", lv = 60, s = 200, t = MIN, st = { travel = MIN } },               -- too short
+        { i = 2, k = "pvp", lv = 60, s = 300, t = 20 * MIN, st = { combat = 10 * MIN } },        -- not an instance
+        { i = 3, k = "party", lv = 53, s = 400, t = 94 * MIN, st = { dungeon = 43 * MIN, idle = 51 * MIN } },  -- leveling
     }
-    local s = AD.InstanceSplit({ db = { runs = runs } }, 0, 1000)
-    T.eq(s.n, 1); T.eq(s.boss, 5 * MIN); T.eq(s.trash, 15 * MIN); T.eq(s.dead, 4 * MIN)
-    local inst = AD.Instances({ db = { runs = runs } })
+    local ctx = { db = { runs = runs }, maxLevel = 60 }
+    local s = AD.InstanceSplit(ctx, 0, 1000)
+    T.eq(s.n, 1, "only runs at max level"); T.eq(s.boss, 5 * MIN); T.eq(s.trash, 15 * MIN); T.eq(s.dead, 4 * MIN)
+    local inst = AD.Instances(ctx, "endgame")
     T.eq(inst.n, 1); T.eq(inst.list[1].kills, 1); T.eq(inst.list[1].wipes, 1); T.eq(inst.list[1].fastest, 40 * MIN)
+    local lv = AD.Instances(ctx, "level")
+    T.eq(lv.n, 1, "the leveling run"); T.eq(lv.list[1].id, 3); T.eq(lv.list[1].medT, 94 * MIN)
+    T.eq(AD.Instances(ctx).n, 2, "no scope: all runs")
 end)
 
 T.test("packed records round-trip exactly", function()

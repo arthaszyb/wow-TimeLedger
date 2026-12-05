@@ -69,6 +69,8 @@
 --   WOW.call(fn, ...) -> ok, ...      pcall with traceback; failures are appended to WOW.errors
 --   WOW.runScript(frame, name, ...)   run a frame's script (+hooks) through WOW.call
 --   WOW.findButton(text) -> button    visible Button whose FontString child (or .label) text equals text
+--   WOW.typeText(editBox, text)       the player types or pastes text (OnTextChanged with userInput = true);
+--                                     EditBox:SetText fires OnTextChanged(false); WOW.focus is the focused box
 --   WOW.frames                        list of all frames (creation order)
 --   WOW.dump(mainFrame) -> table      UI tree for render.js; WOW.toJSON(value) -> string; WOW.jsonArray(t)
 --   WOW.chat / WOW.errors / WOW.warnings   lists of strings; WOW.clearOutput() empties them
@@ -378,8 +380,39 @@ function F:GetFontString()
     end
     return self._fs
 end
-function F:SetText(t) self:GetFontString():SetText(t) end
-function F:GetText() return self._fs and self._fs._text or "" end
+function F:SetText(t)
+    if self._type == "EditBox" then
+        self._editText = t == nil and "" or tostring(t)
+        self._hlAll = false
+        fire(self, "OnTextChanged", false)
+        return
+    end
+    self:GetFontString():SetText(t)
+end
+function F:GetText()
+    if self._type == "EditBox" then return self._editText or "" end
+    return self._fs and self._fs._text or ""
+end
+
+-- EditBox and ScrollFrame API (valid on every frame; only those types use it). Text typed or pasted
+-- by the player: WOW.typeText(editBox, text).
+function F:SetMultiLine(v) self._multiLine = v and true or false end
+function F:IsMultiLine() return self._multiLine == true end
+function F:SetAutoFocus(v) self._autoFocus = v and true or false end
+function F:SetFontObject(o) self._fontObject = o end
+function F:SetMaxLetters(n) self._maxLetters = n end
+function F:SetMaxBytes(n) self._maxBytes = n end
+function F:SetTextInsets() end
+function F:SetCursorPosition(n) self._cursor = n end
+function F:HighlightText() self._hlAll = true end
+function F:SetFocus() WOW.focus = self end
+function F:ClearFocus() if WOW.focus == self then WOW.focus = nil end end
+function F:HasFocus() return WOW.focus == self end
+function F:SetScrollChild(c) self._scrollChild = c end
+function F:GetScrollChild() return self._scrollChild end
+function F:SetVerticalScroll(v) self._vscroll = v end
+function F:GetVerticalScroll() return self._vscroll or 0 end
+function F:UpdateScrollChildRect() end
 function F:SetNormalFontObject(o)
     self._normalFont = type(o) == "table" and o._fontName or o
     if self._fs and self._normalFont then self._fs._size, self._fs._color = fontFor(self._normalFont) end
@@ -812,6 +845,12 @@ function WOW.fire(event, ...)
     for _, f in ipairs(list) do fire(f, "OnEvent", event, ...) end
 end
 
+-- the player types or pastes text into an edit box (replaces its text, like select all + paste)
+function WOW.typeText(edit, text)
+    edit._editText = text
+    fire(edit, "OnTextChanged", true)
+end
+
 function WOW.findButton(text)
     for _, f in ipairs(FRAMES) do
         if (f._type == "Button" or f._type == "CheckButton") and f:IsVisible() then
@@ -993,6 +1032,7 @@ end
 function WOW.reset()
     for i = #timers, 1, -1 do timers[i] = nil end
     playedPending = false
+    WOW.focus = nil
     for i = #FRAMES, BASE_FRAMES + 1, -1 do FRAMES[i] = nil end
     for i = #ALL, BASE_ALL + 1, -1 do ALL[i] = nil end
     for i = 1, BASE_FRAMES do

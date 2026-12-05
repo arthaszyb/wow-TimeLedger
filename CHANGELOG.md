@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.1.0
+**Sync between computers**: each computer keeps only the time played on it. The new **Sync** button (next to the window's close button, or `/tl sync`) exports a character's records as text on one computer and imports them on another; every page then shows the records of all computers together.
+- Each computer's records are kept apart: importing never changes this computer's own records, a computer's records are only replaced by a newer export from that computer, and importing the same text twice changes nothing.
+- An export also carries what that computer imported, so a third computer gets everything from one export.
+- Time played before the addon was installed is counted once, even though every computer learns it from /played.
+- The text is checked before anything is stored: text from another character, a damaged or incomplete copy, or an export from a newer TimeLedger is refused with a message. It is read as data only.
+- New commands: `/tl sync`, `/tl export`, `/tl import`, `/tl import clear`. `/tl reset` also removes imported records.
+
+Fixes:
+- **Dungeon time per level** now covers the whole time inside an instance (except AFK and dead): running between pulls and waiting count as Dungeon instead of Travel / Idle, so a level's Dungeon time matches the length of the dungeon runs. Levels recorded with 2.0.0 are corrected on the first login: the travel, idle and flight time each dungeon run recorded is moved to Dungeon at that level. A run that spanned a level-up is filed under the level it started at, so the split between those two levels can be slightly off.
+- **Endgame** showed dungeons run while leveling. The Endgame topic now only shows max-level runs and weeks; dungeons run while leveling are on the new **Leveling › Dungeons** page (`/tl dungeons`).
+- **Leveling route** could show a capital city as the zone of a level (cities collect idle and travel time). The route now picks, for each level, the zone where you spent the most time fighting, dungeons included. Each dungeon is its own zone in the Zones table (classic instances have no map the game reports).
+- **Play time per day** in Habits divided the last 14 days of play by 14 even when tracking started more recently. It now divides by the days since tracking started (at most 14) and says over how many days.
+
 ## 2.0.0
 Topics: the window now has a row of topics at the top. **Leveling** holds the existing pages; new are **Reputation**, **Honor**, **Professions**, **Endgame** (This week, Instances) and **Gold**, each recorded from this version on, with estimates of the played time to the next goal at your recent pace.
 - **Reputation**: standing, recent gains, gain per hour played, time to the next standing and to Exalted, and where the gains came from. Battleground reputations that give a legacy point are marked.

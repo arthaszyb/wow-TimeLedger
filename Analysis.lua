@@ -230,9 +230,21 @@ function A.Milestones(ctx, tot)
 end
 
 ---------------------------------------------------------------------------
--- A5 leveling route: the zone you spent most time in at each level, merged
--- into runs of consecutive levels
+-- A5 leveling route: the zone where you leveled at each level, merged into
+-- runs of consecutive levels. "Where you leveled" is the zone with the most
+-- fighting (open-world combat and dungeon time): standing in a city for hours
+-- does not make it the leveling zone. Levels recorded before 1.61.0 have no
+-- per-zone breakdown and use the time per zone.
 ---------------------------------------------------------------------------
+function A.LevelZones(rec)
+    local fight, any = {}, false
+    for id, sm in pairs(rec.mx or {}) do
+        local v = (sm.combat or 0) + (sm.dungeon or 0)
+        if v > 0 and id ~= 0 then fight[id] = v; any = true end
+    end
+    return any and fight or rec.m
+end
+
 function A.Route(ctx)
     local lvs = {}
     for lv, rec in pairs(ctx.db.lv) do
@@ -242,7 +254,7 @@ function A.Route(ctx)
     local segs = {}
     for _, lv in ipairs(lvs) do
         local best, bv = nil, 0
-        for id, v in pairs(ctx.db.lv[lv].m) do
+        for id, v in pairs(A.LevelZones(ctx.db.lv[lv])) do
             if v > bv and id ~= 0 then best, bv = id, v end
         end
         if best then
@@ -430,11 +442,20 @@ function A.Heat(ctx)
     return { grid = grid, max = maxT, total = total, peakBlock = peak, bestBlock = best, topDay = topDay, byDay = byDay, blocks = byBlock }
 end
 
+-- Sessions: count, average length, levels per session, and the play time per calendar day over
+-- the last 14 days. Days before the first recorded session do not count: dividing by 14 when
+-- recording started a week ago would halve the real figure.
+A.PER_DAY_WINDOW = 14
 function A.Sessions(ctx)
     local list = ctx.db.sess or {}
     local n, sum, levels = 0, 0, 0
     local recent = 0
-    local since = (ctx.now or 0) - 14 * 86400
+    local now = ctx.now or 0
+    local since = now - A.PER_DAY_WINDOW * 86400
+    local first
+    for _, s in ipairs(list) do
+        if s.s and (not first or s.s < first) then first = s.s end
+    end
     for _, s in ipairs(list) do
         local len = (s.e or 0) - (s.s or 0)
         if len >= 60 then
@@ -451,7 +472,12 @@ function A.Sessions(ctx)
         out.avg = sum / n * 1000
         out.levelsPer = levels / n
     end
-    if recent > 0 then out.perDay = recent * 1000 / 14 end
+    if recent > 0 and first then
+        -- at least one day, so a first evening does not count as a whole day's worth per hour
+        local span = min(A.PER_DAY_WINDOW * 86400, max(86400, now - first))
+        out.perDay = recent * 1000 / (span / 86400)
+        out.span = min(A.PER_DAY_WINDOW, math.ceil(span / 86400))
+    end
     return out
 end
 

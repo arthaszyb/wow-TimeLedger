@@ -14,7 +14,8 @@
 - **总览**：每一级的时间构成条、有效升级时间和所在区域。
 - **图表**：每级用时与你自己的趋势线对比，标出明显偏快偏慢的等级；可切换为每级时间构成或每小时经验。
 - **洞察**：预计满级还要多少游戏时间（以及按你最近每天的游戏时长约几天）、个人纪录、里程碑，以及用大白话写出的发现：哪一级最慢、多出来的时间花在哪、经验主要来自哪里、组队是否划算。
-- **区域**：你的升级路线，以及每个区域的时间、有效占比、每小时经验、死亡和等级范围。
+- **区域**：你的升级路线（每级打怪时间最多的区域，副本也算），以及每个区域的时间、有效占比、每小时经验、死亡和等级范围。
+- **副本**：升级途中打过的副本：次数、常见用时与最快用时、死亡、首领击杀与团灭。
 - **习惯**：一周 × 24 小时的游戏时间热力图、单刷 / 组队 / 副本对比、坐骑和休息奖励的效果、死亡与平均跑尸时间。
 - **角色对比**：账号下所有装了插件的角色，按 10 级一段比较平均每级用时。
 
@@ -24,8 +25,11 @@
 - **声望**：每个声望的等级、最近获得量、每小时游戏获得量、到下一级与到崇拜的预计时间；鼠标提示显示声望来自哪个区域、野外还是副本战场。
 - **荣誉**：军衔进度、到下一军衔和下一个给传承点的军衔（3 / 7 / 10 / 13 / 14）的预计时间、每小时荣誉、各战场的场次 / 胜率 / 时长 / 排队 / 每小时荣誉，以及最近的对局。
 - **专业**：技能值、最近每小时涨多少点、到下一门槛与上限的预计时间、每个门槛实际花了多少游戏时间，以及训练、配方、商人材料与工具的**金币花费**和每点技能花费。
-- **满级战斗**：满级后每周各类活动的时间与构成（最近 8 周对比），副本内时间拆成首领战、小怪、跑路、等待和跑尸；每个副本 / 团本的次数、常见用时与最快用时、死亡、首领击杀与团灭。
+- **满级战斗**：满级后每周各类活动的时间与构成（最近 8 周对比），副本内时间拆成首领战、小怪、跑路、等待和跑尸；满级后每个副本 / 团本的次数、常见用时与最快用时、死亡、首领击杀与团灭。
 - **金币**：当前金币、最近 7 天净收入、每小时游戏净收入，收入和支出按来源（拾取、任务、商人、拍卖行、邮件、交易、训练师、飞行）、各活动与区域的每小时拾取金币、最近 14 天每天的净收支。
+
+### 多端同步
+在几台电脑上玩同一个角色？每台电脑只保存在它上面玩的记录。点窗口右上角的 **多端同步**：在刚玩过的电脑上导出一段文本，到另一台电脑上导入，所有页面就会合并显示两台电脑的记录。重复导入不会重复计算，本机自己的记录不会被改动。
 
 ## 资源占用与数据安全
 - 全部由游戏事件驱动；连续触发的事件（声望、技能、货币、金币）最多每 2 秒合并扫描一次。不读战斗日志、背包、拾取消息或拍卖行。
@@ -33,7 +37,8 @@
 
 ## 命令
 - `/tl` 打开或关闭窗口
-- `/tl rep`、`honor`、`prof`、`combat`、`gold` 打开对应主题；`/tl overview`、`charts`、`insights`、`zones`、`habits`、`alts` 打开升级页
+- `/tl rep`、`honor`、`prof`、`combat`、`gold` 打开对应主题；`/tl overview`、`charts`、`insights`、`zones`、`dungeons`、`habits`、`alts` 打开升级页
+- `/tl sync` 打开多端同步（`/tl export` 导出、`/tl import` 导入）
 - `/tl check` 与游戏总时长（/played）对比
 - `/tl help` 列出全部命令
 
@@ -55,7 +60,7 @@ Made for World of Warcraft: Wuxian. English and Simplified Chinese, following th
 
 Six topics at the top of the window: **Leveling, Reputation, Honor, Professions, Endgame, Gold**.
 
-**Leveling**: Overview, Charts (time per level against your own trend), Insights (time to max level, personal records, findings in plain words), Zones (your route and the zones that pay off best), Habits (when you play, solo vs. group, mount, rested bonus, deaths) and Alts (all your characters compared).
+**Leveling**: Overview, Charts (time per level against your own trend), Insights (time to max level, personal records, findings in plain words), Zones (your route and the zones that pay off best), Dungeons (the runs you did while leveling), Habits (when you play, solo vs. group, mount, rested bonus, deaths) and Alts (all your characters compared).
 
 **Reputation**: standing, recent gains, gain per hour played, time to the next standing and to Exalted, and where the reputation came from.
 
@@ -63,7 +68,9 @@ Six topics at the top of the window: **Leveling, Reputation, Honor, Professions,
 
 **Professions**: skill-ups per hour, time to the next step and the cap, the played time each step took, and the gold spent on training, recipes and vendor supplies, with gold per skill point.
 
-**Endgame**: each week's time per activity at max level, time inside instances split into boss fights, trash, travel, waiting and corpse runs, and every dungeon and raid with runs, times, deaths, kills and wipes.
+**Endgame**: each week's time per activity at max level, time inside instances split into boss fights, trash, travel, waiting and corpse runs, and every dungeon and raid at max level with runs, times, deaths, kills and wipes.
+
+**Several computers**: each computer only keeps what was played on it. The **Sync** button exports a character's records as text on one computer and imports them on another, so every page shows both. Importing the same text twice counts nothing twice, and this computer's own records are never changed.
 
 **Gold**: net income, income and spending by source, looted gold per hour by activity and zone, and the net of each of the last 14 days.
 
@@ -72,7 +79,7 @@ Six topics at the top of the window: **Leveling, Reputation, Honor, Professions,
 - **Recorded history is never deleted.** Finished days, weeks and runs are packed into one compact line each: about 0.5 MB per year for heavy play, 0.1-0.2 MB typical.
 
 ## Commands
-`/tl` opens the window; `/tl rep`, `honor`, `prof`, `combat`, `gold` open a topic; `/tl check` compares with /played; `/tl help` lists all commands.
+`/tl` opens the window; `/tl rep`, `honor`, `prof`, `combat`, `gold` open a topic; `/tl sync` (`export`, `import`) moves records between computers; `/tl check` compares with /played; `/tl help` lists all commands.
 
 ## Screenshots
 

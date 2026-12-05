@@ -7,6 +7,7 @@ function ns.Print(msg)
 end
 
 local function SafeRefresh()
+    ns.S.Invalidate()
     local ok, err = pcall(UI.Refresh)
     if not ok then T.Report(err) end
 end
@@ -64,6 +65,7 @@ end)
 -- slash words: pages and topics (true = the word itself), and a few aliases
 local TABS = {
     overview = true, charts = true, chart = "charts", insights = true, zones = true, habits = true, alts = true,
+    dungeons = true, dungeon = "dungeons",
     level = true, leveling = "level", rep = true, reputation = "rep", honor = true, pvp = "honor",
     prof = true, professions = "prof", profession = "prof", combat = true, endgame = "combat",
     week = true, inst = true, instances = "inst", gold = true, money = "gold",
@@ -84,6 +86,17 @@ SlashCmdList["TIMELEDGER"] = function(msg)
         SafeRefresh()
     elseif msg == "reset" then
         ns.Print(L.resetAsk)
+    elseif msg == "export" then
+        UI.ShowSync("export")
+    elseif msg == "import" or msg == "sync" then
+        UI.ShowSync(msg == "import" and "import" or nil)
+    elseif msg == "import clear confirm" then
+        local n = ns.S.ClearImported(select(1, T.DB()))
+        ns.Print(string.format(L.syncCleared, n))
+        T.UpdateAccount()
+        SafeRefresh()
+    elseif msg == "import clear" then
+        ns.Print(L.syncClearAsk)
     elseif msg == "check" then
         T.CheckPlayed()
     elseif msg:match("^interval") then

@@ -1,7 +1,9 @@
--- Endgame topic, two pages:
+-- Endgame topic, two pages (both only cover max level):
 --   This week  - time per activity (open world, cities, dungeons, raids, battlegrounds) and what it
 --                was made of, the last weeks side by side, and where the time inside instances went.
---   Instances  - every dungeon and raid: runs, typical and fastest time, deaths, boss kills; recent runs.
+--   Instances  - every dungeon and raid run at max level: runs, typical and fastest time, deaths,
+--                boss kills; recent runs.
+-- The same instance page, for runs below max level, is the Dungeons page of the Leveling topic.
 local _, ns = ...
 local U, UI, L = ns.U, ns.UI, ns.L
 local floor, max = math.floor, math.max
@@ -38,7 +40,8 @@ local function ActTip(row)
         local v = e.s[st] or 0
         if v > 0 then
             local c = UI.TipColor(st)
-            GameTooltip:AddDoubleLine(L[st], format("%s  %d%%", U.Fmt(v), U.Pct(v, e.t)), c[1], c[2], c[3], 1, 1, 1)
+            local name = st == "dungeon" and L.runCombat or L[st]   -- in the weekly mix it is combat inside
+            GameTooltip:AddDoubleLine(name, format("%s  %d%%", U.Fmt(v), U.Pct(v, e.t)), c[1], c[2], c[3], 1, 1, 1)
         end
     end
     GameTooltip:Show()
@@ -121,6 +124,7 @@ local function BuildWeek(page)
 
     W.instHead = UI.Heading(page, 16, -340, L.wInst)
     W.inst = UI.Text(page, "GameFontHighlightSmall", "LEFT", 668, true)
+    W.inst:SetPoint("TOPLEFT", 16, -360)
     W.split = {}
     for _, s in ipairs(SPLIT) do
         local t = UI.Rect(page, unpack(UI.COLOR[s.col]))
@@ -133,23 +137,33 @@ local function BuildWeek(page)
     W.instY = -340
 end
 
+local function HideInstSplit()
+    for _, t in pairs(W.split) do t:Hide() end
+    W.splitBg:Hide()
+end
+
 local function RefreshWeek()
     local c = UI.Ctx()
     local weeks = ns.AD.Weeks(c, WEEKS)
     local this = weeks.this
-    -- below max level there are no weekly buckets: only the note and the instance summary
+    -- below max level there is nothing here yet: dungeon runs while leveling belong to the Leveling topic
     local endgame = c.cur >= c.maxLevel or #weeks.list > 0
     W.title:SetText(format(L.wTitle, U.FmtLong(this.t)))
     W.title:SetShown(endgame)
     W.notMax:SetShown(not endgame)
     for _, part in ipairs(W.weekParts) do part:SetShown(endgame) end
-    W.instY = endgame and -340 or -100
-    W.instHead:ClearAllPoints()
-    W.instHead:SetPoint("TOPLEFT", 16, W.instY)
-    W.inst:ClearAllPoints()
-    W.inst:SetPoint("TOPLEFT", 16, W.instY - 20)
-    W.splitBg:ClearAllPoints()
-    W.splitBg:SetPoint("TOPLEFT", 16, W.instY - 54)
+    W.instHead:SetShown(endgame)
+    W.inst:SetShown(endgame)
+    if not endgame then
+        W.table:SetShown(false)
+        for _, col in ipairs(W.cols) do
+            for _, seg in pairs(col.segs) do seg:Hide() end
+            col.total:Hide(); col.label:Hide(); col.btn:Hide()
+        end
+        W.noWeeks:Hide()
+        HideInstSplit()
+        return
+    end
 
     local rows = {}
     for _, act in ipairs(ns.D.ACTS) do
@@ -248,18 +262,16 @@ local function RefreshWeek()
         W.splitBg:Show()
     else
         W.inst:SetText(L.wNoInst)
-        for _, t in pairs(W.split) do t:Hide() end
-        W.splitBg:Hide()
+        HideInstSplit()
     end
 end
 
 UI.AddTab({ key = "week", topic = "combat", label = L.tabWeek, Build = BuildWeek, Refresh = RefreshWeek, legend = true })
 
 ---------------------------------------------------------------------------
--- Instances
+-- Instances: one page per scope (runs at max level in this topic, runs while leveling in the
+-- Leveling topic). Each page has its own widgets; the analysis is cached per scope (UI.Get).
 ---------------------------------------------------------------------------
-local I = {}
-
 local INST_COLS = {
     { key = "name", x = 4, w = 180, j = "LEFT", label = L.iCol_name },
     { key = "kind", x = 188, w = 70, j = "LEFT", label = L.iCol_kind },
@@ -296,7 +308,7 @@ end
 local function RunTip(row)
     local r = row.entry
     if not r then return end
-    local db = ns.T.DB()
+    local db = UI.Ctx().db
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(r.n or tostring(r.i))
     GameTooltip:AddDoubleLine(UI.Date(r.s), L.lv .. (r.lv or "?"), 1, 1, 1, 1, 1, 1)
@@ -305,7 +317,9 @@ local function RunTip(row)
         local v = (r.st or {})[st] or 0
         if v > 0 then
             local c = UI.TipColor(st)
-            GameTooltip:AddDoubleLine(L[st], format("%s  %d%%", U.Fmt(v), U.Pct(v, r.t)), c[1], c[2], c[3], 1, 1, 1)
+            -- inside a run, "dungeon" is its fighting
+            local name = st == "dungeon" and L.runCombat or L[st]
+            GameTooltip:AddDoubleLine(name, format("%s  %d%%", U.Fmt(v), U.Pct(v, r.t)), c[1], c[2], c[3], 1, 1, 1)
         end
     end
     for _, b in ipairs(r.b or {}) do
@@ -317,56 +331,64 @@ local function RunTip(row)
     GameTooltip:Show()
 end
 
-local function BuildInst(page)
-    I.summary = UI.Text(page, "GameFontNormal", "LEFT", 668)
-    I.summary:SetPoint("TOPLEFT", 16, -42)
-    I.table = UI.Table(page, { top = -80, rows = 9, cols = INST_COLS, onEnter = InstTip })
-    I.recentHead = UI.Heading(page, 16, -270, L.iRecent)
-    I.runs = UI.Table(page, { top = -302, rows = 7, cols = RUN_COLS, onEnter = RunTip })
-    I.foot = UI.Muted(page, 16, -446, 668, true)
-    I.foot:SetText(L.iFoot)
-    I.empty = UI.Muted(page, 16, -66, 668, true)
-    I.empty:SetText(L.iNone)
+-- def = { key, topic, label, cache (UI.Get key), none (text when there are no runs), foot }
+local function InstPage(def)
+    local I = {}
+    local function Build(page)
+        I.summary = UI.Text(page, "GameFontNormal", "LEFT", 668)
+        I.summary:SetPoint("TOPLEFT", 16, -42)
+        I.table = UI.Table(page, { top = -80, rows = 9, cols = INST_COLS, onEnter = InstTip })
+        I.recentHead = UI.Heading(page, 16, -270, L.iRecent)
+        I.runs = UI.Table(page, { top = -302, rows = 7, cols = RUN_COLS, onEnter = RunTip })
+        I.foot = UI.Muted(page, 16, -446, 668, true)
+        I.foot:SetText(def.foot)
+        I.empty = UI.Muted(page, 16, -66, 668, true)
+        I.empty:SetText(def.none)
+    end
+
+    local function Refresh()
+        local res = UI.Get(def.cache)
+        I.summary:SetText(format(L.iSummary, res.n))
+        local topN = 1
+        for _, e in ipairs(res.list) do topN = max(topN, e.n) end
+        I.table:Fill(res.list, function(r, e)
+            local c = r.cells
+            c.name:SetText(e.name or tostring(e.id))
+            c.kind:SetText(UI.KindName(e.k))
+            c.n:SetText(tostring(e.n))
+            c.t:SetText(e.medT and U.Fmt(e.medT) or "-")
+            c.fast:SetText(e.fastest and U.Fmt(e.fastest) or "-")
+            c.d:SetText(format("%.1f", e.dPer))
+            c.boss:SetText((e.kills + e.wipes) > 0 and (e.kills .. " / " .. e.wipes) or "-")
+            c.last:SetText(UI.Date(e.last))
+            r:SetBar(e.n / topN)
+        end)
+        I.runs:Fill(res.recent, function(r, run)
+            local c = r.cells
+            local k, wipes = ns.AD.Kills(run)
+            c.date:SetText(UI.Date(run.s))
+            c.name:SetText(run.n or tostring(run.i))
+            c.kind:SetText(UI.KindName(run.k))
+            c.lv:SetText(tostring(run.lv or "-"))
+            c.time:SetText(U.Fmt(run.t))
+            c.bosses:SetText((k + wipes) > 0 and (k .. " / " .. wipes) or "-")
+            c.deaths:SetText(tostring(run.d or 0))
+        end)
+        local any = res.n > 0
+        I.empty:SetShown(not any)
+        I.summary:SetShown(any)
+        I.table:SetShown(any)
+        I.runs:SetShown(any)
+        I.recentHead:SetShown(any)
+        I.foot:SetShown(true)
+    end
+
+    UI.AddTab({
+        key = def.key, topic = def.topic, label = def.label, Build = Build, Refresh = Refresh,
+        OnWheel = function(_, delta) I.table:Wheel(delta) end,
+    })
 end
 
-local function RefreshInst()
-    local res = UI.Get("inst")
-    I.summary:SetText(format(L.iSummary, res.n))
-    local topN = 1
-    for _, e in ipairs(res.list) do topN = max(topN, e.n) end
-    I.table:Fill(res.list, function(r, e)
-        local c = r.cells
-        c.name:SetText(e.name or tostring(e.id))
-        c.kind:SetText(UI.KindName(e.k))
-        c.n:SetText(tostring(e.n))
-        c.t:SetText(e.medT and U.Fmt(e.medT) or "-")
-        c.fast:SetText(e.fastest and U.Fmt(e.fastest) or "-")
-        c.d:SetText(format("%.1f", e.dPer))
-        c.boss:SetText((e.kills + e.wipes) > 0 and (e.kills .. " / " .. e.wipes) or "-")
-        c.last:SetText(UI.Date(e.last))
-        r:SetBar(e.n / topN)
-    end)
-    I.runs:Fill(res.recent, function(r, run)
-        local c = r.cells
-        local k, wipes = ns.AD.Kills(run)
-        c.date:SetText(UI.Date(run.s))
-        c.name:SetText(run.n or tostring(run.i))
-        c.kind:SetText(UI.KindName(run.k))
-        c.lv:SetText(tostring(run.lv or "-"))
-        c.time:SetText(U.Fmt(run.t))
-        c.bosses:SetText((k + wipes) > 0 and (k .. " / " .. wipes) or "-")
-        c.deaths:SetText(tostring(run.d or 0))
-    end)
-    local any = res.n > 0
-    I.empty:SetShown(not any)
-    I.summary:SetShown(any)
-    I.table:SetShown(any)
-    I.runs:SetShown(any)
-    I.recentHead:SetShown(any)
-    I.foot:SetShown(true)
-end
-
-UI.AddTab({
-    key = "inst", topic = "combat", label = L.tabInst, Build = BuildInst, Refresh = RefreshInst,
-    OnWheel = function(_, delta) I.table:Wheel(delta) end,
-})
+InstPage({ key = "inst", topic = "combat", label = L.tabInst, cache = "inst", none = L.iNone, foot = L.iFoot })
+-- the Leveling topic's Dungeons page (this file loads after the other leveling pages, so it comes last)
+InstPage({ key = "dungeons", topic = "level", label = L.tabDungeons, cache = "lvinst", none = L.iNoneLevel, foot = L.iFootLevel })
