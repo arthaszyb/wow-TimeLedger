@@ -8,7 +8,9 @@
 -- run records in Ledger.lua keep the finer split). Inside an instance the zone is the
 -- instance itself, as map ID -instanceID. Everything is stored per character in
 -- TimeLedgerDB as integer milliseconds; a compact per-level summary of every
--- character is mirrored into TimeLedgerAccountDB for the alt comparison.
+-- character is mirrored into TimeLedgerAccountDB for the alt comparison
+-- (chars[key].lv[level] = { t = total ms incl. pre-install, r = recorded ms, e = effective ms, x = XP },
+-- pre = merged pre-install ms of levels 1..preLv-1, preLv, v = 2).
 --
 -- Per-level record db.lv[level] (fields marked * exist from data version 3 on):
 --   t   recorded ms (sum of s)          p   ms played before install (no breakdown)
@@ -491,11 +493,17 @@ function T.UpdateAccount()
     c.updated = Now()
     c.lv = {}
     ns.S.Invalidate()            -- called on level-up, logout and when the window opens: use fresh records
-    for lv, r in pairs(ns.S.View(db).lv) do
+    local view = ns.S.View(db)
+    for lv, r in pairs(view.lv) do
         if lv > 0 then
             c.lv[lv] = { t = r.t + (r.p or 0), r = r.t, e = U.EffOf(r.s), x = r.xp }
         end
     end
+    -- time played before install on levels 1..preLv-1 (one merged amount), for the time to reach a level
+    local older = view.lv[-1]
+    c.pre = older and (older.p or 0) > 0 and older.p or nil
+    c.preLv = view.preLv
+    c.v = 2                      -- summary format: v2 has pre / preLv
 end
 
 ---------------------------------------------------------------------------
@@ -539,9 +547,98 @@ function T.MigrateDungeonTime(d)
     end
 end
 
+-- An outdated TimeLedger build (0.4.0, made from the 0.3 source and never released) set the data
+-- version of newer records back to 2. Version 2 records never have fields from version 3 on, so
+-- records that do are restored to the current version without running the upgrades again.
+function T.DowngradedRecords(d)
+    if d.ver ~= 2 then return false end
+    if d.dev or d.tp or d.runs or d.act or d.day or d.char or d.ext then return true end
+    if type(d.heat) == "table" and next(d.heat) ~= nil then return true end
+    if type(d.sess) == "table" and next(d.sess) ~= nil then return true end
+    for _, rec in pairs(type(d.lv) == "table" and d.lv or {}) do
+        if type(rec) == "table" and (rec.mx or rec.cx or rec.xp or rec.xmax) then return true end
+    end
+    return false
+end
+
+-- If such records were then opened by 2.1.0, its v5 upgrade ran a second time and moved the
+-- travel, idle and flight time of every run recorded by 2.0.0 into "dungeon" once more. That
+-- is visible against the run records: a level's dungeon time should match the time its runs
+-- spent inside (except AFK and dead). When the levels with runs hold clearly more dungeon time
+-- than their runs (at least 60% of what a repeat would add), the repeat is undone: each run's
+-- travel, idle and flight time moves back from dungeon in the level the run started at.
+-- Checked once per character; returns the ms moved back.
+function T.RepairRepeatedDungeonMove(d)
+    if d.chk040 then return 0 end
+    d.chk040 = true
+    if type(d.runs) ~= "table" or type(d.lv) ~= "table" then return 0 end
+    local moved, expect, total = {}, {}, 0
+    for _, r in ipairs(d.runs) do
+        r = type(r) == "string" and U.Unpack(r) or r
+        local rec = type(r) == "table" and r.lv and d.lv[r.lv]
+        if rec and rec.s and type(r.st) == "table" then
+            local st = r.st
+            Add(expect, r.lv, (st.dungeon or 0) + (st.travel or 0) + (st.idle or 0) + (st.taxi or 0))
+            for _, k in ipairs({ "travel", "idle", "taxi" }) do
+                local v = st[k] or 0
+                if v > 0 then
+                    Add(Sub(moved, r.lv), k, v)   -- runs from 2.0.0 only: later runs file this as dungeon
+                    total = total + v
+                end
+            end
+        end
+    end
+    if total < 60000 then return 0 end
+    -- compare over the levels with runs and the level after each (a run can span a level-up)
+    local excess, seen = 0, {}
+    for lv in pairs(expect) do
+        for _, l in ipairs({ lv, lv + 1 }) do
+            local rec = d.lv[l]
+            if not seen[l] and rec and rec.s then
+                seen[l] = true
+                excess = excess + (rec.s.dungeon or 0) - (expect[l] or 0)
+            end
+        end
+    end
+    if excess < 0.6 * total then return 0 end
+    local k = min(3, excess / total)
+    local back = 0
+    for lv, m in pairs(moved) do
+        local rec = d.lv[lv]
+        for _, st in ipairs({ "travel", "idle", "taxi" }) do
+            local v = min(floor((m[st] or 0) * k + 0.5), rec.s.dungeon or 0)
+            if v > 0 then
+                rec.s.dungeon = rec.s.dungeon - v
+                Add(rec.s, st, v)
+                back = back + v
+                -- zones: back to the ones with the most dungeon time
+                local zones = {}
+                for id, sm in pairs(rec.mx or {}) do
+                    if (sm.dungeon or 0) > 0 then zones[#zones + 1] = id end
+                end
+                table.sort(zones, function(a, b) return rec.mx[a].dungeon > rec.mx[b].dungeon end)
+                local left = v
+                for _, id in ipairs(zones) do
+                    local sm = rec.mx[id]
+                    local take = min(left, sm.dungeon)
+                    sm.dungeon = sm.dungeon - take
+                    Add(sm, st, take)
+                    left = left - take
+                    if left <= 0 then break end
+                end
+            end
+        end
+    end
+    return back
+end
+
 -- Upgrade records of any data version to the current one: ours at login, and records imported
 -- from another computer (Sync.lua)
 function T.MigrateData(d)
+    if T.DowngradedRecords(d) then
+        d.ver = T.DB_VERSION
+        d.chk040 = true      -- the upgrades did not run twice
+    end
     local ver = d.ver or 1
     d.lv = d.lv or {}
     if ver < 2 then
@@ -575,6 +672,8 @@ function T.Init()
     db.sess = db.sess or {}
     if next(db.lv) == nil and not db.ver then db.ver = T.DB_VERSION end
     T.MigrateData(db)
+    local repaired = T.RepairRepeatedDungeonMove(db)
+    if repaired > 0 then ns.Print(string.format(ns.L.repaired040, U.Fmt(repaired))) end
     ns.S.DeviceID(db)
     adb.ver = adb.ver or 1
     adb.chars = adb.chars or {}

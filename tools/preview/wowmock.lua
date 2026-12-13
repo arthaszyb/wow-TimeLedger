@@ -1,5 +1,5 @@
 -- Render CLI on top of tools/wowapi.lua. Usage:
---   lua5.1 wowmock.lua <addon.toc> <data.lua> <locale> [tab=..] [select=N] [hover=N] [scroll=N] [click=<text>] > tree.json
+--   lua5.1 wowmock.lua <addon.toc> <data.lua> <locale> [tab=..] [select=N] [hover=N] [scroll=N] [click=<text>[|<text>...]] > tree.json
 -- Loads the data file, logs in through the .toc, opens the tab with SlashCmdList.TIMELEDGER(tab), runs the
 -- scenario and dumps the UI tree as JSON on stdout. Exits non-zero when any addon code errors.
 local tocPath, dataPath, locale = arg[1], arg[2], arg[3] or "enUS"
@@ -41,11 +41,14 @@ if scen.select then
     end
 end
 if scen.click then
-    local b = WOW.findButton(scen.click)
-    if b then WOW.runScript(b, "OnClick", "LeftButton")
-    else
-        io.stderr:write("[error] click=" .. scen.click .. ": no visible Button with that text\n")
-        WOW.errors[#WOW.errors + 1] = "click target not found: " .. scen.click
+    -- several clicks in order: click=<text>|<text>
+    for text in scen.click:gmatch("[^|]+") do
+        local b = WOW.findButton(text)
+        if b then WOW.runScript(b, "OnClick", "LeftButton")
+        else
+            io.stderr:write("[error] click=" .. text .. ": no visible Button with that text\n")
+            WOW.errors[#WOW.errors + 1] = "click target not found: " .. text
+        end
     end
 end
 if scen.hover then

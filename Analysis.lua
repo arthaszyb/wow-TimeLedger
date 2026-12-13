@@ -584,6 +584,57 @@ function A.Alts(ctx)
     return { rows = rows, bands = bands, h2h = h2h }
 end
 
+-- Characters for the level-by-level comparison, in the Alts order: this character first,
+-- then by level (highest first)
+function A.AltList(ctx)
+    local out = {}
+    for key, c in pairs((ctx.adb and ctx.adb.chars) or {}) do
+        if type(c) == "table" and type(c.lv) == "table" then
+            out[#out + 1] = { key = key, c = c, name = c.name or key, classFile = c.classFile,
+                level = c.level or 0, hc = c.hc, me = key == ctx.key }
+        end
+    end
+    sort(out, function(a, b)
+        if a.me ~= b.me then return a.me end
+        if a.level ~= b.level then return a.level > b.level end
+        return a.key < b.key
+    end)
+    return out
+end
+
+-- One character's value at one level (account summary c), or nil when there is none:
+--   total  time spent on the level, time before install included
+--   eff    effective time on the level, only what TimeLedger recorded itself
+--   cum    time it took to reach the level, i.e. all earlier levels together. Known from the
+--          first recorded level when the history starts at level 1, or from preLv on when the
+--          earlier levels are one merged pre-install amount; nil for a level not reached yet.
+function A.AltValue(c, lv, mode)
+    local lvs = c.lv or {}
+    if mode == "cum" then
+        if lv <= 1 or lv > (c.level or 0) then return nil end
+        local sum = 0
+        if (c.pre or 0) > 0 then
+            if lv < (c.preLv or lv + 1) then return nil end
+            sum = c.pre
+        elseif not lvs[1] then
+            return nil              -- started later and the earlier levels are unknown
+        end
+        for l = 1, lv - 1 do
+            local r = lvs[l]
+            if r then sum = sum + (r.t or 0) end
+        end
+        return sum
+    end
+    local r = lvs[lv]
+    if not r then return nil end
+    if mode == "eff" then
+        if (r.r or 0) <= 0 then return nil end
+        return r.e or 0
+    end
+    if (r.t or 0) <= 0 then return nil end
+    return r.t
+end
+
 ---------------------------------------------------------------------------
 -- A7 findings in plain words, most useful first
 ---------------------------------------------------------------------------

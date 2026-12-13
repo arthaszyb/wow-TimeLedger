@@ -254,11 +254,16 @@ function lib.new(seed)
             race = db.char.race, level = level, hc = false, updated = epoch, lv = {} }
         for lv, rec in pairs(db.lv) do
             local s = rec.s or {}
-            row.lv[lv] = {
-                t = (rec.t or 0) + (rec.p or 0), r = rec.t or 0,
-                e = (s.combat or 0) + (s.dungeon or 0) + (s.travel or 0) + (s.taxi or 0), x = rec.xp or 0,
-            }
+            if lv > 0 then
+                row.lv[lv] = {
+                    t = (rec.t or 0) + (rec.p or 0), r = rec.t or 0,
+                    e = (s.combat or 0) + (s.dungeon or 0) + (s.travel or 0) + (s.taxi or 0), x = rec.xp or 0,
+                }
+            end
         end
+        -- same shape as Tracker's account summary (v2)
+        row.pre = db.lv[-1] and (db.lv[-1].p or 0) > 0 and db.lv[-1].p or nil
+        row.preLv, row.v = db.preLv, 2
         return row
     end
 
