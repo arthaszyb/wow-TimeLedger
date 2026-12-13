@@ -17,7 +17,7 @@
 - **区域**：你的升级路线（每级打怪时间最多的区域，副本也算），以及每个区域的时间、有效占比、每小时经验、死亡和等级范围。
 - **副本**：升级途中打过的副本：次数、常见用时与最快用时、死亡、首领击杀与团灭。
 - **习惯**：一周 × 24 小时的游戏时间热力图、单刷 / 组队 / 副本对比、坐骑和休息奖励的效果、死亡与平均跑尸时间。
-- **角色对比**：账号下所有装了插件的角色，按 10 级一段比较平均每级用时。
+- **角色对比**：账号下所有装了插件的角色，按 10 级一段比较平均每级用时；也可以选最多 6 个角色逐级对比每级用时、每级有效时间，或升到每一级一共花了多久。
 
 ### 升级之外与满级后
 以下预计都按最近 14 天计算：获得量 ÷ 这些天的游戏时间，"12h"指按你最近的玩法还需 12 小时游戏时间。
@@ -60,7 +60,7 @@ Made for World of Warcraft: Wuxian. English and Simplified Chinese, following th
 
 Six topics at the top of the window: **Leveling, Reputation, Honor, Professions, Endgame, Gold**.
 
-**Leveling**: Overview, Charts (time per level against your own trend), Insights (time to max level, personal records, findings in plain words), Zones (your route and the zones that pay off best), Dungeons (the runs you did while leveling), Habits (when you play, solo vs. group, mount, rested bonus, deaths) and Alts (all your characters compared).
+**Leveling**: Overview, Charts (time per level against your own trend), Insights (time to max level, personal records, findings in plain words), Zones (your route and the zones that pay off best), Dungeons (the runs you did while leveling), Habits (when you play, solo vs. group, mount, rested bonus, deaths) and Alts (all your characters compared, by level band or level by level).
 
 **Reputation**: standing, recent gains, gain per hour played, time to the next standing and to Exalted, and where the reputation came from.
 

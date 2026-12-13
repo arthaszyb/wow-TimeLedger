@@ -30,7 +30,7 @@ The window has a row of topics at the top: **Leveling**, **Reputation**, **Honor
 
 **Habits** - a weekday-by-hour map of when you play, sessions and play time per day, solo vs. group vs. instance, the effect of your mount, the rested bonus, and deaths with the average corpse-run time.
 
-**Alts** - every character that uses TimeLedger, with the average time per level in 10-level bands, plus a head-to-head with the character you have the most completed levels in common with.
+**Alts** - every character that uses TimeLedger, with the average time per level in 10-level bands, plus a head-to-head with the character you have the most completed levels in common with. **By level** compares up to 6 characters level by level: time per level, effective time per level, or the total time it took to reach each level.
 
 ### Progress beside and after leveling
 

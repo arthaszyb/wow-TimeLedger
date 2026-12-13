@@ -355,6 +355,51 @@ T.test("Alts: bands and head-to-head on shared completed levels", function()
     T.eq(res.h2h.n, 29)   -- levels 1..29 (level 1 is exactly the one-minute minimum)
 end)
 
+T.test("AltValue: time per level, effective time, time to reach a level", function()
+    -- history from level 1: levels 1..5 of 10 minutes (level 3 partly before install), now level 6
+    local full = { level = 6, v = 2, lv = {} }
+    for l = 1, 6 do full.lv[l] = { t = 10 * MIN, r = 10 * MIN, e = 7 * MIN } end
+    full.lv[3] = { t = 10 * MIN, r = 4 * MIN, e = 3 * MIN }   -- 6 of its 10 minutes before install
+    T.eq(A.AltValue(full, 3, "total"), 10 * MIN, "total includes time before install")
+    T.eq(A.AltValue(full, 3, "eff"), 3 * MIN, "effective is the recorded part only")
+    T.eq(A.AltValue(full, 1, "cum"), nil, "nothing to reach level 1")
+    T.eq(A.AltValue(full, 2, "cum"), 10 * MIN)
+    T.eq(A.AltValue(full, 6, "cum"), 50 * MIN, "levels 1-5")
+    T.eq(A.AltValue(full, 7, "cum"), nil, "not reached yet")
+    T.eq(A.AltValue(full, 9, "total"), nil, "no record")
+    full.lv[4] = nil                                          -- a level without time (two levels at once)
+    T.eq(A.AltValue(full, 6, "cum"), 40 * MIN, "a level without a record took no time")
+    full.lv[5] = { t = 2 * MIN, r = 2 * MIN, e = 0 }
+    T.eq(A.AltValue(full, 5, "eff"), 0, "recorded but no effective time is 0, not blank")
+    full.lv[5] = { t = 2 * MIN, r = 0, e = 0 }
+    T.eq(A.AltValue(full, 5, "eff"), nil, "nothing recorded: blank")
+
+    -- installed at level 20: levels 1-19 are one merged amount
+    local late = { level = 22, v = 2, pre = 600 * MIN, preLv = 20,
+        lv = { [20] = { t = 30 * MIN, r = 10 * MIN, e = 8 * MIN }, [21] = { t = 25 * MIN, r = 25 * MIN, e = 20 * MIN },
+               [22] = { t = 5 * MIN, r = 5 * MIN, e = 4 * MIN } } }
+    T.eq(A.AltValue(late, 19, "cum"), nil, "inside the merged levels")
+    T.eq(A.AltValue(late, 20, "cum"), 600 * MIN, "reaching the install level = the merged amount")
+    T.eq(A.AltValue(late, 22, "cum"), (600 + 30 + 25) * MIN)
+    T.eq(A.AltValue(late, 23, "cum"), nil)
+
+    -- a summary without the merged amount (older version) and no level 1: unknown history
+    local old = { level = 30, lv = { [25] = { t = 9 * MIN, r = 9 * MIN, e = 9 * MIN }, [26] = { t = 9 * MIN, r = 9 * MIN, e = 9 * MIN } } }
+    T.eq(A.AltValue(old, 27, "cum"), nil)
+    T.eq(A.AltValue(old, 26, "total"), 9 * MIN)
+end)
+
+T.test("AltList: own character first, then by level", function()
+    local adb = { chars = {
+        ["B-R"] = { name = "B", level = 40, lv = {} }, ["Me-R"] = { name = "Me", level = 12, lv = {} },
+        ["A-R"] = { name = "A", level = 40, lv = {} }, ["Bad-R"] = "corrupt", ["NoLv-R"] = { name = "X", level = 9 },
+    } }
+    local list = A.AltList({ adb = adb, key = "Me-R" })
+    T.eq(#list, 3, "entries without level records are skipped")
+    T.eq(list[1].key, "Me-R"); T.ok(list[1].me)
+    T.eq(list[2].key, "A-R", "same level: by key"); T.eq(list[3].key, "B-R")
+end)
+
 ---------------------------------------------------------------------------
 -- A7 findings and locale
 ---------------------------------------------------------------------------

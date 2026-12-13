@@ -36,7 +36,8 @@ render() {
 }
 
 for loc in zhCN enUS; do
-  if [ "$loc" = zhCN ]; then XPH="每小时经验"; else XPH="XP / hour"; fi
+  if [ "$loc" = zhCN ]; then XPH="每小时经验"; CMP="逐级对比"; CUM="到达该级用时"; EFF="每级有效时间"
+  else XPH="XP / hour"; CMP="By level"; CUM="Time to reach level"; EFF="Effective per level"; fi
   render "$loc-overview"      demo_data.lua "$loc" tab=overview select=0
   render "$loc-overview-lv37" demo_data.lua "$loc" tab=overview select=37
   render "$loc-charts"        demo_data.lua "$loc" tab=charts
@@ -46,10 +47,15 @@ for loc in zhCN enUS; do
   render "$loc-zones"         demo_data.lua "$loc" tab=zones
   render "$loc-habits"        demo_data.lua "$loc" tab=habits
   render "$loc-alts"          demo_data.lua "$loc" tab=alts
+  render "$loc-alts-compare"  demo_data.lua "$loc" tab=alts "click=$CMP" hover=35
+  render "$loc-alts-eff"      demo_data.lua "$loc" tab=alts "click=$CMP|$EFF"
+  render "$loc-alts-cum"      demo_data.lua "$loc" tab=alts "click=$CMP|$CUM" hover=36
   render "$loc-empty-overview"    data_empty.lua    "$loc" tab=overview
   render "$loc-empty-insights"    data_empty.lua    "$loc" tab=insights
   render "$loc-maxlevel-insights" data_maxlevel.lua "$loc" tab=insights
   render "$loc-maxlevel-alts"     data_maxlevel.lua "$loc" tab=alts
+  render "$loc-maxlevel-alts-compare" data_maxlevel.lua "$loc" tab=alts "click=$CMP"
+  render "$loc-empty-alts-compare"    data_empty.lua    "$loc" tab=alts "click=$CMP"
   # domain topics: endgame character, leveling character and a fresh install
   for t in rep honor prof week inst gold; do
     render "$loc-maxlevel-$t" data_maxlevel.lua "$loc" tab=$t

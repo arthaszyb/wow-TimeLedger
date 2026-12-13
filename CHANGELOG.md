@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.0
+**Alts › By level**: a second view on the Alts page (toggle at the top right) compares your characters level by level. Pick up to 6 characters; each gets its own colour, and every level shows one column per character, 10 levels per page (`<` `>` or the mouse wheel). Three measures:
+- **Time per level**: time spent on each level, time before install included.
+- **Effective per level**: combat, dungeons, travel and flights on each level, as recorded by TimeLedger.
+- **Time to reach level**: the total time it took to get to each level, the fairest way to compare a new alt with your main. Blank where a level is not reached yet, or was played before install and cannot be told apart.
+Hover a level for the exact numbers. The level bands view is unchanged. A character's summary gains what this needs the next time you log in with it.
+
+Fixes:
+- **Records changed by an outdated 0.4.0 build**: a build made from the old 0.3 source (never released here) set the data version of current records back to 2. Such records are now restored without running the upgrades again. If 2.1.0 already opened them, it moved the travel, idle and flight time of the dungeon runs recorded by 2.0.0 into Dungeon a second time; this is detected from the run records and moved back once, with a chat message saying how much. Mounted-travel time and the zone split of those minutes cannot be restored exactly. The 0.4.0 build also dropped the account summary; each character reappears on the Alts page after its next login.
+
 ## 2.1.0
 **Sync between computers**: each computer keeps only the time played on it. The new **Sync** button (next to the window's close button, or `/tl sync`) exports a character's records as text on one computer and imports them on another; every page then shows the records of all computers together.
 - Each computer's records are kept apart: importing never changes this computer's own records, a computer's records are only replaced by a newer export from that computer, and importing the same text twice changes nothing.

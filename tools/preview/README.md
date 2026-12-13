@@ -24,8 +24,9 @@ Requirements: `lua5.1`, Node, and the `playwright` package (`export NODE_PATH=$(
     node render.js tree.json out.png [--scale 2] [--crop frame|screen] [--debug]
 
 `run.sh` renders zhCN and enUS: overview (all, level 37), charts, charts with the "XP / hour" toggle
-pressed (`每小时经验` in zhCN), charts hover, insights, zones, habits, alts, plus empty-overview, empty-insights,
-maxlevel-insights, maxlevel-alts (files like `zhCN-insights.png`). It prints a summary and exits non-zero if
+pressed (`每小时经验` in zhCN), charts hover, insights, zones, habits, alts (level bands, and the by-level
+comparison in its three modes), plus empty-overview, empty-insights,
+maxlevel-insights, maxlevel-alts, maxlevel-alts-compare, empty-alts-compare (files like `zhCN-insights.png`). It prints a summary and exits non-zero if
 any render fails or, with `--debug`, any render reports issues. `ADDON=<path to .toc>` overrides the addon.
 
 CLI: `lua5.1 wowmock.lua <addon.toc> <data.lua> <locale> [tab=..] [select=N] [hover=N] [scroll=N] [click=<text>]`
@@ -37,7 +38,7 @@ CLI: `lua5.1 wowmock.lua <addon.toc> <data.lua> <locale> [tab=..] [select=N] [ho
 3. opens the tab with `SlashCmdList.TIMELEDGER(tab)` (default `overview`);
 4. scenario, in this order: `scroll=n` (OnMouseWheel on `TimeLedgerFrame`), `select=N` (OnClick of the visible
    Button with `.key == N`), `click=<text>` (OnClick of the visible Button whose FontString child, or `.label`,
-   text equals `<text>`), `hover=N` (OnEnter of the visible frame with `.key == N`);
+   text equals `<text>`; `click=<a>|<b>` clicks several in order), `hover=N` (OnEnter of the visible frame with `.key == N`);
 5. prints the JSON tree on stdout. Any addon error (load, event, timer, script, slash, missing click target)
    is printed with a traceback on stderr and the exit code is 1.
 

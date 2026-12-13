@@ -340,6 +340,100 @@ T.test("v4 data: time inside recorded runs moves to dungeon in the run's level (
     NoErrors()
 end)
 
+-- the v4 record of the test above, and what a correct v5 upgrade makes of level 53
+local function V4Data(M)
+    local ns = {}
+    assert(loadfile(ROOT .. "/Util.lua"))("TimeLedger", ns)
+    local run = ns.U.Pack({ i = 109, n = "Temple", k = "party", lv = 53, s = 1000, e = 7000, t = 94 * M,
+        st = { dungeon = 43 * M, travel = 17 * M, idle = 26 * M, afk = 7 * M, dead = 1 * M } })
+    return { ver = 4, baselined = true, preLv = 42, maps = { [51] = "Swamp", [1657] = "Darnassus" },
+        runs = { run },
+        lv = { [53] = { t = 300 * M, p = 0, tm = 30 * M,
+            s = { combat = 20 * M, dungeon = 43 * M, travel = 40 * M, idle = 150 * M, afk = 40 * M, dead = 7 * M },
+            m = { [51] = 130 * M, [1657] = 170 * M },
+            mx = { [51] = { combat = 20 * M, dungeon = 43 * M, travel = 30 * M, idle = 30 * M, dead = 7 * M },
+                   [1657] = { travel = 10 * M, idle = 120 * M, afk = 40 * M } } } } }
+end
+
+local function Relogin()
+    WOW.logout(); WOW.reset(); WOW.clearOutput(); WOW.login(ROOT .. "/TimeLedger.toc")
+end
+
+local function Chatted(text)
+    for _, line in ipairs(WOW.chat) do if line:find(text, 1, true) then return true end end
+    return false
+end
+
+T.test("records set back to version 2 by the outdated 0.4.0 build are not upgraded twice", function()
+    local M = 60 * SEC
+    Fresh({ level = 54 }, V4Data(M))                 -- correct v5 upgrade
+    WOW.logout()
+    local db = TimeLedgerDB
+    db.ver, db.chk040 = 2, nil                        -- what 0.4.0 left behind
+    WOW.reset(); WOW.clearOutput(); WOW.login(ROOT .. "/TimeLedger.toc")
+    local r = Rec(53)
+    T.eq(TimeLedgerDB.ver, 5)
+    T.eq(r.s.dungeon, (43 + 17 + 26) * M, "dungeon time not moved again")
+    T.eq(r.s.travel, 23 * M); T.eq(r.s.idle, 124 * M)
+    T.ok(TimeLedgerDB.chk040, "checked")
+    T.ok(not Chatted(WOW.ns.L.repaired040:sub(1, 20)), "nothing to repair")
+    CheckInvariants(TimeLedgerDB)
+    NoErrors()
+end)
+
+T.test("dungeon time moved a second time by 2.1.0 after 0.4.0 is moved back once", function()
+    local M = 60 * SEC
+    Fresh({ level = 54 }, V4Data(M))
+    WOW.ns.T.MigrateDungeonTime(TimeLedgerDB)         -- 2.1.0 opening the downgraded records
+    TimeLedgerDB.chk040 = nil                         -- records from before this check existed
+    T.eq(Rec(53).s.dungeon, (86 + 17 + 26) * M, "set-up: moved twice")
+    Relogin()
+    local r = Rec(53)
+    T.eq(r.s.dungeon, 86 * M, "back to the run's time inside")
+    T.eq(r.s.travel, 23 * M); T.eq(r.s.idle, 124 * M)
+    T.eq(r.s.afk, 40 * M); T.eq(r.s.dead, 7 * M); T.eq(r.s.combat, 20 * M)
+    T.eq(r.mx[51].dungeon + r.mx[51].travel + r.mx[51].idle + r.mx[51].combat + r.mx[51].dead, 130 * M, "zone total kept")
+    T.eq(r.mx[1657].idle, 120 * M, "the city is untouched")
+    T.ok(Chatted(WOW.ns.U.Fmt(43 * M)), "the player is told what was moved back")
+    CheckInvariants(TimeLedgerDB)
+    Relogin()
+    T.eq(Rec(53).s.dungeon, 86 * M, "repaired once only")
+    NoErrors()
+end)
+
+T.test("correct records are left alone by the repeated-upgrade check", function()
+    local M = 60 * SEC
+    local d = V4Data(M)
+    -- a run that went on after the level-up: its time inside at level 54 has no run of that level
+    d.lv[54] = { t = 30 * M, p = 0, s = { dungeon = 10 * M, idle = 20 * M }, m = { [51] = 30 * M } }
+    -- dungeon time from 1.62.0, before runs were recorded
+    d.lv[50] = { t = 60 * M, p = 0, s = { dungeon = 50 * M, travel = 10 * M }, m = { [51] = 60 * M } }
+    Fresh({ level = 55 }, d)
+    TimeLedgerDB.chk040 = nil
+    Relogin()
+    T.eq(Rec(53).s.dungeon, 86 * M); T.eq(Rec(53).s.travel, 23 * M)
+    T.eq(Rec(54).s.dungeon, 10 * M); T.eq(Rec(50).s.dungeon, 50 * M)
+    T.ok(not Chatted(WOW.ns.L.repaired040:sub(1, 20)), "no repair message")
+    -- records whose runs were all recorded by 2.1.0 (no travel / idle in the runs) are not looked at
+    local d2 = V4Data(M)
+    d2.ver = 5
+    Fresh({ level = 54 }, d2)
+    T.eq(Rec(53).s.dungeon, 43 * M, "v5 records are not upgraded")
+    NoErrors()
+end)
+
+T.test("account summary carries the merged pre-install time for the time to reach a level", function()
+    Fresh({ level = 5, xp = 100, xpMax = 1000, played = 7200, playedLevel = 600, name = "Bryn", realm = "Realm" })
+    WOW.advance(70)
+    WOW.logout()
+    local c = TimeLedgerAccountDB.chars["Bryn-Realm"]
+    T.eq(c.v, 2); T.eq(c.preLv, 5)
+    T.near(c.pre, (7200 - 600) * SEC, 6 * SEC)
+    T.eq(c.lv[-1], nil, "the merged row is not a level")
+    T.near(WOW.ns.A.AltValue(c, 5, "cum"), (7200 - 600) * SEC, 6 * SEC)
+    NoErrors()
+end)
+
 T.test("data from 0.1 (v1) and 0.3 (v2) is upgraded and shown", function()
     local v1 = { lv = { [3] = { t = 600000, s = { combat = 200000, safe = 100000, load = 50000, prior = 150000, travel = 100000 }, m = { [1] = 600000 } } }, maps = {} }
     Fresh({ level = 4 }, v1)
@@ -842,6 +936,71 @@ for _, locale in ipairs({ "enUS", "zhCN" }) do
         NoErrors()
     end)
 end
+
+T.test("Alts by level: picking characters, modes, pages and tooltips", function()
+    WOW_STATE.locale = "enUS"
+    dofile(ROOT .. "/tools/preview/demo_data.lua")
+    local state = {}
+    for k, v in pairs(WOW_STATE) do state[k] = v end
+    Fresh(state, TimeLedgerDB, TimeLedgerAccountDB)
+    local L, A = WOW.ns.L, WOW.ns.A
+    SlashCmdList.TIMELEDGER("alts")
+    local function click(text)
+        local b = WOW.findButton(text)
+        T.ok(b, "button " .. text)
+        WOW.runScript(b, "OnClick", "LeftButton")
+    end
+    local function visible(pred)
+        local out = {}
+        for _, f in ipairs(WOW.frames) do if f:IsVisible() and pred(f) then out[#out + 1] = f end end
+        return out
+    end
+    local function chips() return visible(function(f) return f.charKey ~= nil end) end
+    local function cluster(lv)
+        return visible(function(f) return f.key == lv and f.bars ~= nil end)[1]
+    end
+    local function tip(lv)
+        local f = cluster(lv)
+        T.ok(f, "column for level " .. lv)
+        WOW.runScript(f, "OnEnter")
+        local lines = GameTooltip._lines
+        WOW.runScript(f, "OnLeave")
+        return lines
+    end
+    click(L.aViewCompare)
+    T.eq(#chips(), 3, "every character of the account is offered")
+    local chars = TimeLedgerAccountDB.chars
+    local lines = tip(35)
+    T.eq(lines[1].l, "Lv 35")
+    T.eq(#lines, 4, "all three characters picked by default")
+    for i = 2, 4 do
+        local c
+        for _, x in pairs(chars) do if x.name == lines[i].l then c = x end end
+        local v = A.AltValue(c, 35, "total")
+        T.eq(lines[i].r, v and WOW.ns.U.Fmt(v) or "-", lines[i].l)
+    end
+    T.eq(tip(35)[2].l, chars[WOW.ns.T.CharKey()].name, "own character first")
+    click(L.aModeCum)
+    lines = tip(36)
+    local shown = 0
+    for i = 2, #lines do if lines[i].r ~= "-" then shown = shown + 1 end end
+    T.ok(shown >= 2, "time to reach level 36 for the characters that reached it")
+    -- drop one character
+    WOW.runScript(chips()[3], "OnClick", "LeftButton")
+    T.eq(#tip(36), 3, "two characters left")
+    -- level pages: 31-40 holds the current level 38
+    click(">")
+    T.ok(cluster(41) and not cluster(40), "next page")
+    click("<"); click("<")
+    T.ok(cluster(21), "two pages back")
+    WOW.runScript(TimeLedgerFrame, "OnMouseWheel", 1)
+    T.ok(cluster(11), "the wheel turns pages")
+    click(L.aModeEff)
+    tip(15)
+    click(L.aViewBands)
+    T.eq(#chips(), 0, "the band table is back")
+    NoErrors()
+end)
 
 T.test("a long simulated leveling run stays consistent and analysable", function()
     Fresh({ level = 10, xp = 0, xpMax = 2000, exhaustion = 3000, played = 36000, playedLevel = 0 })
